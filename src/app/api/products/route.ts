@@ -45,6 +45,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if ([costPrice, sellingPrice, stockQuantity, minStockLevel].some((v) => Number(v) < 0)) {
+      return NextResponse.json({ error: 'Giá và số lượng không được âm' }, { status: 400 });
+    }
+
     const initialStock = Number(stockQuantity) || 0;
     const initialCost = Number(costPrice) || 0;
 

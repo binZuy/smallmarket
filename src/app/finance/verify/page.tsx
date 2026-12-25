@@ -3,7 +3,6 @@ import path from 'path';
 import Link from 'next/link';
 import { ArrowLeft, Download, ImageIcon } from 'lucide-react';
 import Navbar from '@/components/Navbar';
-import FinancePasswordGuard from '@/components/FinancePasswordGuard';
 
 export default function VerifyHandwrittenPage() {
   // Read images directly from public directory (Server Component)
@@ -19,7 +18,7 @@ export default function VerifyHandwrittenPage() {
   }
 
   return (
-    <FinancePasswordGuard>
+    <>
       <div className="min-h-screen bg-[#F0FDF4] font-sans text-gray-900 pb-12">
         <Navbar />
         <div className="max-w-6xl mx-auto space-y-6 mt-4 p-4 md:p-8 pt-0">
@@ -89,6 +88,6 @@ export default function VerifyHandwrittenPage() {
 
         </div>
       </div>
-    </FinancePasswordGuard>
+    </>
   );
 }

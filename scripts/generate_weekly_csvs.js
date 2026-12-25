@@ -20,5 +20,5 @@ const octWeeklyCSV = `\uFEFF"Tuan_Trong_Thang","Ngay_Thang","Thu_Trong_Tuan","Ca
 "Tuần 5 (26/10 - 31/10)","26/10 - 31/10","T2 - T7","Lặp lại lịch mới","Tương tự tuần 3","3 người/ca","Áp dụng lịch mới từ 12/10",""
 `;
 
-fs.writeFileSync('public/lich_thang_10_theo_tuan.csv', octWeeklyCSV, 'utf8');
-console.log('✅ Created public/lich_thang_10_theo_tuan.csv');
+fs.writeFileSync('private-data/lich_thang_10_theo_tuan.csv', octWeeklyCSV, 'utf8');
+console.log('✅ Created private-data/lich_thang_10_theo_tuan.csv');

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { vnDateKey, ledgerDate } from '@/lib/time';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = vnDateKey().replace(/-/g, '');
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const referenceCode = `PN-${dateStr}-${randomSuffix}`;
 
@@ -102,7 +103,7 @@ export async function POST(request: Request) {
         const paymentCat = expensePaymentMethod === 'Chuyển khoản' ? 'Chi tài khoản' : 'Chi tiền mặt';
         await tx.transaction.create({
           data: {
-            date: new Date(),
+            date: ledgerDate(vnDateKey()),
             type: 'EXPENSE',
             category: paymentCat,
             amount: totalImportAmount,

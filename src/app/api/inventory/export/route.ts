@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { vnDateKey } from '@/lib/time';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
+
+class InsufficientStockError extends Error {}
 
 export async function POST(request: Request) {
   try {
@@ -16,10 +19,14 @@ export async function POST(request: Request) {
       );
     }
 
+    if (items.some((item: any) => !Number.isInteger(Number(item?.quantity)) || Number(item.quantity) < 1)) {
+      return NextResponse.json({ error: 'Số lượng xuất phải là số nguyên lớn hơn 0' }, { status: 400 });
+    }
+
     const validTypes = ['EXPORT', 'DAMAGE', 'ADJUSTMENT'];
     const movementType = validTypes.includes(type) ? type : 'EXPORT';
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = vnDateKey().replace(/-/g, '');
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const prefix =
       movementType === 'DAMAGE'
@@ -36,7 +43,7 @@ export async function POST(request: Request) {
 
       for (const item of items) {
         const productId = item.productId;
-        const qty = Math.max(1, Number(item.quantity) || 1);
+        const qty = Number(item.quantity);
 
         const product = await tx.product.findUnique({
           where: { id: productId },
@@ -45,14 +52,16 @@ export async function POST(request: Request) {
         if (!product) continue;
 
         // Decrement stock
-        await tx.product.update({
-          where: { id: productId },
-          data: {
-            stockQuantity: {
-              decrement: qty,
-            },
-          },
+        // Điều kiện nằm ngay trong lệnh cập nhật để hai người xuất cùng lúc cũng không làm âm kho
+        const { count } = await tx.product.updateMany({
+          where: { id: productId, stockQuantity: { gte: qty } },
+          data: { stockQuantity: { decrement: qty } },
         });
+        if (count === 0) {
+          throw new InsufficientStockError(
+            `"${product.name}" chỉ còn ${product.stockQuantity} ${product.unit}, không thể xuất ${qty}`
+          );
+        }
 
         const defaultNote =
           movementType === 'DAMAGE'
@@ -82,6 +91,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (error: any) {
+    if (error instanceof InsufficientStockError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error exporting inventory:', error);
     return NextResponse.json(
       { error: 'Lỗi khi tạo phiếu xuất hàng', message: error.message },

@@ -112,6 +112,19 @@ export default function POSPage() {
   const handleCheckoutOrder = async () => {
     if (tickedList.length === 0) return;
 
+    // Hàng đang ở tay khách nên vẫn cho bán, nhưng phải xác nhận vì tồn trên máy không đủ
+    const short = tickedList.filter((item) => item.quantity > item.stockQuantity);
+    if (
+      short.length > 0 &&
+      !window.confirm(
+        `Tồn kho trên máy không đủ:\n${short
+          .map((i) => `• ${i.name}: còn ${i.stockQuantity}, đang bán ${i.quantity}`)
+          .join('\n')}\n\nVẫn chốt đơn?`
+      )
+    ) {
+      return;
+    }
+
     try {
       setSubmitting(true);
       const res = await fetch('/api/orders', {
@@ -120,21 +133,37 @@ export default function POSPage() {
         body: JSON.stringify({
           items: tickedList.map((item) => ({
             productId: item.id,
-            name: item.name,
-            costPrice: item.costPrice,
-            sellingPrice: item.sellingPrice,
             quantity: item.quantity,
           })),
+          expectedTotal: totalSellingPrice,
         }),
       });
 
       if (!res.ok) {
-        throw new Error('Lỗi khi tạo đơn hàng');
+        const data = await res.json().catch(() => null);
+        if (res.status === 409 && Array.isArray(data?.prices)) {
+          // Cập nhật giá mới vào giỏ để thu ngân kiểm tra lại
+          setSelectedItems((prev) => {
+            const next = { ...prev };
+            for (const { id, sellingPrice } of data.prices) {
+              if (next[id]) next[id] = { ...next[id], sellingPrice };
+            }
+            return next;
+          });
+          fetchProducts();
+        }
+        throw new Error(data?.error || 'Lỗi khi tạo đơn hàng');
       }
 
       const orderData = await res.json();
       setOrderSuccess(orderData.orderCode);
       setSelectedItems({});
+      setProducts((prev) =>
+        prev.map((p) => {
+          const sold = tickedList.find((i) => i.id === p.id);
+          return sold ? { ...p, stockQuantity: p.stockQuantity - sold.quantity } : p;
+        })
+      );
 
       setTimeout(() => {
         setOrderSuccess(null);

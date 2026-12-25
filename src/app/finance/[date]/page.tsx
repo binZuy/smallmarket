@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
-import FinancePasswordGuard from '@/components/FinancePasswordGuard';
 
 interface Transaction {
   id: string;
@@ -134,7 +133,7 @@ export default function FinanceDailyDetail({ params }: { params: Promise<{ date:
   const realCashRevenue = cashNow - cashPrev;
 
   return (
-    <FinancePasswordGuard>
+    <>
       <div className="min-h-screen bg-[#F0FDF4] font-sans text-gray-900 pb-12">
         <Navbar />
         <div className="max-w-4xl mx-auto space-y-6 mt-4 p-4 md:p-8 pt-0">
@@ -256,6 +255,6 @@ export default function FinanceDailyDetail({ params }: { params: Promise<{ date:
 
         </div>
       </div>
-    </FinancePasswordGuard>
+    </>
   );
 }

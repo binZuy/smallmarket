@@ -13,6 +13,10 @@ export async function PATCH(
     const body = await request.json();
     const { name, costPrice, sellingPrice, unit, isAvailable, stockQuantity, minStockLevel, category } = body;
 
+    if ([costPrice, sellingPrice, stockQuantity, minStockLevel].some((v) => Number(v) < 0)) {
+      return NextResponse.json({ error: 'Giá và số lượng không được âm' }, { status: 400 });
+    }
+
     const existing = await prisma.product.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: 'Sản phẩm không tồn tại' }, { status: 404 });

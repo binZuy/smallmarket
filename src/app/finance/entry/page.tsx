@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { format } from 'date-fns';
 import Link from 'next/link';
 import { ArrowLeft, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { vnDateKey } from '@/lib/time';
 
 export default function FinanceEntry() {
   const router = useRouter();
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(vnDateKey());
   
   // Simplified entry
   const [cashIncome, setCashIncome] = useState('');

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Navbar from '@/components/Navbar';
+import { vnDateKey } from '@/lib/time';
 
 interface Employee {
   id: string;
@@ -48,7 +49,7 @@ interface ShiftAssignment {
 
 export default function ShiftSchedulePage() {
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
-  const [currentMonthStr, setCurrentMonthStr] = useState<string>(format(new Date(), 'yyyy-MM'));
+  const [currentMonthStr, setCurrentMonthStr] = useState<string>(vnDateKey().slice(0, 7));
   const [activeTab, setActiveTab] = useState<'weekly' | 'monthly' | 'employees'>('weekly');
 
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -79,7 +80,7 @@ export default function ShiftSchedulePage() {
   const [showShiftModal, setShowShiftModal] = useState<boolean>(false);
   const [editingShift, setEditingShift] = useState<ShiftAssignment | null>(null);
   const [shiftEmpId, setShiftEmpId] = useState('');
-  const [shiftDate, setShiftDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [shiftDate, setShiftDate] = useState(vnDateKey());
   const [shiftType, setShiftType] = useState<'MORNING' | 'AFTERNOON' | 'CUSTOM'>('MORNING');
   const [shiftStartTime, setShiftStartTime] = useState('07:00');
   const [shiftEndTime, setShiftEndTime] = useState('12:30');
@@ -396,7 +397,7 @@ export default function ShiftSchedulePage() {
     setEditingShift(null);
     const selectedEmp = employees.length > 0 ? employees[0] : null;
     setShiftEmpId(selectedEmp ? selectedEmp.id : '');
-    setShiftDate(dateStr || format(new Date(), 'yyyy-MM-dd'));
+    setShiftDate(dateStr || vnDateKey());
     handleShiftTypeChange(defaultShiftType || 'MORNING');
     setShiftRateOverride(selectedEmp ? selectedEmp.hourlyRate.toString() : '25000');
     setShiftStatus('SCHEDULED');
@@ -932,7 +933,7 @@ export default function ShiftSchedulePage() {
               <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                 <div>
                   <h2 className="text-lg font-black text-emerald-950 flex items-center gap-2">
-                    {currentMonthStr < format(new Date(), 'yyyy-MM') ? (
+                    {currentMonthStr < vnDateKey().slice(0, 7) ? (
                       <span className="text-amber-700 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-lg text-xs font-black uppercase tracking-wide">
                         📜 Lịch Sử Đi Làm Thực Tế
                       </span>
@@ -944,7 +945,7 @@ export default function ShiftSchedulePage() {
                     <span>Chi Tiết Giờ Làm & Lương ({currentMonthStr})</span>
                   </h2>
                   <p className="text-xs text-gray-500 font-medium mt-0.5">
-                    {currentMonthStr < format(new Date(), 'yyyy-MM')
+                    {currentMonthStr < vnDateKey().slice(0, 7)
                       ? 'Dữ liệu chấm công và giờ làm thực tế của nhân viên được bảo lưu nguyên vẹn đơn giá theo thời điểm.'
                       : 'Lịch phân ca làm việc dự kiến và dự toán quỹ lương cho tháng này.'}
                   </p>
@@ -1091,7 +1092,7 @@ export default function ShiftSchedulePage() {
       {/* MODAL: ADD / EDIT EMPLOYEE */}
       {showEmployeeModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="text-xl font-black text-gray-900">
                 {editingEmployee ? 'Sửa Thông Tin Nhân Viên' : 'Thêm Nhân Viên Mới'}
@@ -1169,7 +1170,7 @@ export default function ShiftSchedulePage() {
       {/* MODAL: ADD / EDIT SHIFT */}
       {showShiftModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="text-xl font-black text-gray-900">
                 {editingShift ? 'Chỉnh Sửa Ca Làm Việc' : 'Xếp Ca Làm Việc Mới'}
