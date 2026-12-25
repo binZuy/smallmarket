@@ -26,6 +26,7 @@ import {
   Tag,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { formatVNDateTime, vnDateKey } from '@/lib/time';
 
 interface ProductInventory {
   id: string;
@@ -366,7 +367,7 @@ export default function InventoryPage() {
     const ws = XLSX.utils.json_to_sheet(dataToExport);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'TonKhoChiTiet');
-    XLSX.writeFile(wb, `BangKe_GiaNhap_GiaBan_TonKho_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `BangKe_GiaNhap_GiaBan_TonKho_${vnDateKey()}.xlsx`);
   };
 
   const totalImportCalc = importItems.reduce(
@@ -945,10 +946,11 @@ export default function InventoryPage() {
                       <input
                         type="number"
                         min="1"
-                        value={item.quantity}
+                        required
+                        value={item.quantity || ''}
                         onChange={(e) => {
                           const updated = [...importItems];
-                          updated[idx].quantity = Math.max(1, Number(e.target.value) || 1);
+                          updated[idx].quantity = Math.max(0, Math.floor(Number(e.target.value)));
                           setImportItems(updated);
                         }}
                         className="w-full px-2 py-1.5 text-xs bg-white border border-rose-200 rounded-lg font-bold text-center"
@@ -962,7 +964,7 @@ export default function InventoryPage() {
                       <input
                         type="number"
                         min="0"
-                        step="500"
+                        step="any"
                         value={item.costPrice}
                         onChange={(e) => {
                           const updated = [...importItems];
@@ -1167,8 +1169,8 @@ export default function InventoryPage() {
               <input
                 type="number"
                 min="1"
-                value={exportQty}
-                onChange={(e) => setExportQty(Math.max(1, Number(e.target.value) || 1))}
+                value={exportQty || ''}
+                onChange={(e) => setExportQty(Math.max(0, Math.floor(Number(e.target.value))))}
                 className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-bold"
                 required
               />
@@ -1273,7 +1275,7 @@ export default function InventoryPage() {
                   {history.map((tx) => (
                     <tr key={tx.id} className="hover:bg-rose-50/40 transition-colors">
                       <td className="py-2 px-3 text-slate-500 whitespace-nowrap">
-                        {new Date(tx.createdAt).toLocaleDateString('vi-VN')} {new Date(tx.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        {formatVNDateTime(tx.createdAt)}
                       </td>
                       <td className="py-2 px-3 font-mono font-bold text-slate-800">
                         {tx.referenceCode || '-'}
@@ -1407,7 +1409,7 @@ export default function InventoryPage() {
                     </label>
                     <input
                       type="number"
-                      step="500"
+                      step="any"
                       value={editCost}
                       onChange={(e) => setEditCost(Number(e.target.value))}
                       className="w-full px-3 py-1.5 border border-amber-300 bg-amber-50/50 rounded-lg font-bold text-amber-900"
@@ -1419,7 +1421,7 @@ export default function InventoryPage() {
                     </label>
                     <input
                       type="number"
-                      step="500"
+                      step="any"
                       value={editPrice}
                       onChange={(e) => setEditPrice(Number(e.target.value))}
                       className="w-full px-3 py-1.5 border border-rose-300 bg-rose-50/50 rounded-lg font-bold text-rose-700"

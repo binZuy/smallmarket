@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { vnDateKey } from '@/lib/time';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -28,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { items, notes } = body;
+    const { items, notes, expectedTotal } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
@@ -37,30 +38,61 @@ export async function POST(request: Request) {
       );
     }
 
+    // Gộp số lượng theo sản phẩm. Giá và tên luôn lấy từ database, không tin dữ liệu trình duyệt gửi lên.
+    const quantityByProduct = new Map<string, number>();
+    for (const item of items) {
+      const quantity = Number(item?.quantity);
+      if (typeof item?.productId !== 'string' || !item.productId) {
+        return NextResponse.json({ error: 'Đơn hàng có món không thuộc danh mục sản phẩm' }, { status: 400 });
+      }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+        return NextResponse.json({ error: 'Số lượng không hợp lệ' }, { status: 400 });
+      }
+      quantityByProduct.set(item.productId, (quantityByProduct.get(item.productId) || 0) + quantity);
+    }
+
+    const products = await prisma.product.findMany({
+      where: { id: { in: [...quantityByProduct.keys()] }, isAvailable: true },
+    });
+    if (products.length !== quantityByProduct.size) {
+      return NextResponse.json(
+        { error: 'Có sản phẩm không còn bán, vui lòng tải lại danh sách' },
+        { status: 400 }
+      );
+    }
+
     let totalSellingPrice = 0;
     let totalCostPrice = 0;
 
-    const formattedItems = items.map((item: any) => {
-      const quantity = Math.max(1, Number(item.quantity) || 1);
-      const costPrice = Number(item.costPrice) || 0;
-      const sellingPrice = Number(item.sellingPrice) || 0;
-
-      totalSellingPrice += sellingPrice * quantity;
-      totalCostPrice += costPrice * quantity;
+    const formattedItems = products.map((product) => {
+      const quantity = quantityByProduct.get(product.id)!;
+      totalSellingPrice += product.sellingPrice * quantity;
+      totalCostPrice += product.costPrice * quantity;
 
       return {
-        productId: item.productId || null,
-        productName: item.name || 'Sản phẩm thủ công',
-        costPrice,
-        sellingPrice,
+        productId: product.id,
+        productName: product.name,
+        costPrice: product.costPrice,
+        sellingPrice: product.sellingPrice,
         quantity,
       };
     });
 
+    // Giá trên màn hình thu ngân đã cũ: không lưu đơn, trả giá mới để thu đúng tiền.
+    if (expectedTotal !== undefined && Number(expectedTotal) !== totalSellingPrice) {
+      return NextResponse.json(
+        {
+          error: 'Giá sản phẩm vừa thay đổi. Vui lòng kiểm tra lại tổng tiền rồi chốt đơn.',
+          prices: products.map((p) => ({ id: p.id, sellingPrice: p.sellingPrice })),
+        },
+        { status: 409 }
+      );
+    }
+
     const profit = totalSellingPrice - totalCostPrice;
 
     // Generate unique order code
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = vnDateKey().replace(/-/g, '');
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const orderCode = `HD-${dateStr}-${randomSuffix}`;
 

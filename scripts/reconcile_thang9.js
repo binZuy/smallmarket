@@ -5,9 +5,9 @@ const fs = require('fs');
 const prisma = new PrismaClient();
 
 async function reconcileThang9Fast() {
-  console.log('🔍 Reconciling exact daily attendance from public/Lịch làm việc.xlsx Sheet "Tháng 9"...');
+  console.log('🔍 Reconciling exact daily attendance from private-data/Lịch làm việc.xlsx Sheet "Tháng 9"...');
 
-  const wb = XLSX.readFile('public/Lịch làm việc.xlsx');
+  const wb = XLSX.readFile('private-data/Lịch làm việc.xlsx');
   const ws9 = wb.Sheets['Tháng 9'];
   const data = XLSX.utils.sheet_to_json(ws9, { header: 1 });
 
@@ -103,7 +103,7 @@ async function reconcileThang9Fast() {
   }
 
   const csvContent = csvRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
-  fs.writeFileSync('public/lich_doi_chieu_thang9_chinh_xac.csv', '\uFEFF' + csvContent, 'utf8');
+  fs.writeFileSync('private-data/lich_doi_chieu_thang9_chinh_xac.csv', '\uFEFF' + csvContent, 'utf8');
 
   console.log(`✅ EXACTLY RECONCILED ${shiftData.length} ATTENDANCE RECORDS FOR SEPTEMBER 2026!`);
 }

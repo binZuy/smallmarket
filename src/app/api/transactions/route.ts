@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { ledgerDate, addDaysKey } from '@/lib/time';
 
 const prisma = new PrismaClient();
 
@@ -11,10 +12,8 @@ export async function GET(request: Request) {
   let dateFilter = {};
   
   if (dateStr) {
-    const startDate = new Date(dateStr);
-    startDate.setHours(0, 0, 0, 0);
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 1);
+    const startDate = ledgerDate(dateStr);
+    const endDate = ledgerDate(addDaysKey(dateStr, 1));
     
     dateFilter = {
       date: {
@@ -24,8 +23,8 @@ export async function GET(request: Request) {
     };
   } else if (monthStr) {
     const [year, month] = monthStr.split('-');
-    const startDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-    const endDate = new Date(parseInt(year), parseInt(month), 1);
+    const startDate = new Date(Date.UTC(parseInt(year), parseInt(month) - 1, 1));
+    const endDate = new Date(Date.UTC(parseInt(year), parseInt(month), 1));
     
     dateFilter = {
       date: {

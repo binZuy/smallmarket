@@ -1,8 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingCart, BarChart3, PlusCircle, Store, Banknote, Calendar, Boxes } from 'lucide-react';
+import { ShoppingCart, BarChart3, PlusCircle, Store, Banknote, Calendar, Boxes, LogOut } from 'lucide-react';
 
 interface NavbarProps {
   onOpenAddSidebar?: () => void;
@@ -10,6 +11,16 @@ interface NavbarProps {
 
 export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
   const pathname = usePathname();
+  const [isStaff, setIsStaff] = useState(false);
+
+  useEffect(() => {
+    setIsStaff(document.cookie.includes('sm_role=staff'));
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.assign('/login');
+  };
 
   return (
     <header className="sticky top-0 z-30 bg-[#2d1b22] text-white shadow-md border-b border-[#422933]">
@@ -75,17 +86,19 @@ export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
               <span>Xếp Ca</span>
             </Link>
 
-            <Link
-              href="/finance"
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                pathname === '/finance'
-                  ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                  : 'text-rose-100/80 hover:bg-[#3d252e]'
-              }`}
-            >
-              <Banknote className="w-3.5 h-3.5" />
-              <span>Sổ Quỹ</span>
-            </Link>
+            {!isStaff && (
+              <Link
+                href="/finance"
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                  pathname === '/finance'
+                    ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
+                    : 'text-rose-100/80 hover:bg-[#3d252e]'
+                }`}
+              >
+                <Banknote className="w-3.5 h-3.5" />
+                <span>Sổ Quỹ</span>
+              </Link>
+            )}
 
             {onOpenAddSidebar && (
               <button
@@ -96,6 +109,14 @@ export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
                 <span>Thêm</span>
               </button>
             )}
+            <button
+              onClick={handleLogout}
+              title="Đăng xuất"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-100/80 hover:bg-[#3d252e] whitespace-nowrap"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Thoát ({isStaff ? 'staff' : 'admin'})</span>
+            </button>
           </nav>
         </div>
       </div>

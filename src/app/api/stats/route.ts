@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { startOfDay, endOfDay, subDays, startOfMonth, endOfMonth, subMonths, format } from 'date-fns';
+import { vnDateKey, addDaysKey, vnDayStart, vnDayEnd, ledgerDate } from '@/lib/time';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -12,42 +12,39 @@ export async function GET(request: Request) {
     const customFrom = searchParams.get('from');
     const customTo = searchParams.get('to');
 
-    const now = new Date();
-    let startDate: Date;
-    let endDate: Date = endOfDay(now);
+    const today = vnDateKey();
+    const monthStartKey = `${today.slice(0, 7)}-01`;
+    let fromKey = monthStartKey;
+    let toKey = today;
 
     switch (period) {
       case 'today':
-        startDate = startOfDay(now);
+        fromKey = today;
         break;
       case 'yesterday':
-        const yest = subDays(now, 1);
-        startDate = startOfDay(yest);
-        endDate = endOfDay(yest);
+        fromKey = toKey = addDaysKey(today, -1);
         break;
       case '7days':
-        startDate = startOfDay(subDays(now, 6));
+        fromKey = addDaysKey(today, -6);
         break;
       case '30days':
-        startDate = startOfDay(subDays(now, 29));
+        fromKey = addDaysKey(today, -29);
         break;
       case 'last_month':
-        const prevMonth = subMonths(now, 1);
-        startDate = startOfMonth(prevMonth);
-        endDate = endOfMonth(prevMonth);
+        toKey = addDaysKey(monthStartKey, -1);
+        fromKey = `${toKey.slice(0, 7)}-01`;
         break;
       case 'custom':
-        startDate = customFrom ? startOfDay(new Date(customFrom)) : startOfMonth(now);
-        endDate = customTo ? endOfDay(new Date(customTo)) : endOfDay(now);
+        fromKey = customFrom || monthStartKey;
+        toKey = customTo || today;
         break;
       case 'all':
-        startDate = new Date(2020, 0, 1);
-        break;
-      case 'this_month':
-      default:
-        startDate = startOfMonth(now);
+        fromKey = '2020-01-01';
         break;
     }
+
+    const startDate = vnDayStart(fromKey);
+    const endDate = vnDayEnd(toKey);
 
     // 1. Fetch Orders within date range
     const orders = await prisma.order.findMany({
@@ -66,15 +63,19 @@ export async function GET(request: Request) {
     });
 
     // 2. Fetch Operating Expenses from Sổ Quỹ (transactions) within same date range
-    const expenseTx = await prisma.transaction.findMany({
+    const allExpenses = await prisma.transaction.findMany({
       where: {
         type: 'EXPENSE',
         date: {
-          gte: startDate,
-          lte: endDate,
+          gte: ledgerDate(fromKey),
+          lt: ledgerDate(addDaysKey(toKey, 1)),
         },
       },
     });
+    // Tiền nhập hàng đã nằm trong giá vốn khi bán, không trừ thêm lần nữa như chi phí.
+    const expenseTx = allExpenses.filter(
+      (tx) => !/^(Nhập hàng|Thanh toán tiền hàng) \[/.test(tx.notes || '')
+    );
 
     let totalOrders = orders.length;
     let totalRevenue = 0;
@@ -112,7 +113,7 @@ export async function GET(request: Request) {
       totalCost += order.totalCostPrice;
       totalGrossProfit += order.profit;
 
-      const dayKey = format(order.createdAt, 'yyyy-MM-dd');
+      const dayKey = vnDateKey(order.createdAt);
       if (!dailyMap[dayKey]) {
         dailyMap[dayKey] = {
           date: dayKey,
@@ -160,7 +161,7 @@ export async function GET(request: Request) {
     let totalExpenses = 0;
     for (const tx of expenseTx) {
       totalExpenses += tx.amount;
-      const dayKey = format(tx.date, 'yyyy-MM-dd');
+      const dayKey = tx.date.toISOString().slice(0, 10);
       if (!dailyMap[dayKey]) {
         dailyMap[dayKey] = {
           date: dayKey,

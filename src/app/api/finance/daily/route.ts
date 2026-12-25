@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { ledgerDate, addDaysKey } from '@/lib/time';
 
 const prisma = new PrismaClient();
 
@@ -12,10 +13,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Date is required' }, { status: 400 });
     }
 
-    const targetDate = new Date(date);
-    targetDate.setHours(0, 0, 0, 0);
-    const nextDate = new Date(targetDate);
-    nextDate.setDate(nextDate.getDate() + 1);
+    const dayKey = String(date).slice(0, 10);
+    const targetDate = ledgerDate(dayKey);
+    const nextDate = ledgerDate(addDaysKey(dayKey, 1));
 
     // Xóa các giao dịch cũ trong ngày này thuộc các danh mục tổng hợp
     await prisma.transaction.deleteMany({

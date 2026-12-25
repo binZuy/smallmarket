@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { vnDateKey } from '@/lib/time';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -22,7 +23,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     // If hourly rate was updated and updateFutureShifts is true:
     // Update scheduled/future shifts starting from effectiveDate or today
     if (newHourlyRate !== undefined && updateFutureShifts) {
-      const startDateStr = effectiveDate || new Date().toISOString().split('T')[0];
+      const startDateStr = effectiveDate || vnDateKey();
       await prisma.shiftAssignment.updateMany({
         where: {
           employeeId: id,

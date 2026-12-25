@@ -24,6 +24,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { formatVNDateTime } from '@/lib/time';
 
 interface OrderItem {
   id: string;
@@ -316,7 +317,7 @@ export default function OrdersAndProfitPage() {
                 {formatVND(stats.summary.totalExpenses)}
               </div>
               <div className="text-[11px] text-slate-400 font-medium mt-0.5">
-                Chi phí từ Sổ Quỹ
+                Từ Sổ Quỹ, không gồm tiền nhập hàng
               </div>
             </div>
 
@@ -726,7 +727,7 @@ export default function OrdersAndProfitPage() {
                             {order.orderCode}
                           </div>
                           <div className="text-[10px] text-slate-400 font-medium">
-                            {new Date(order.createdAt).toLocaleDateString('vi-VN')} {new Date(order.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · {order.items.length} món
+                            {formatVNDateTime(order.createdAt)} · {order.items.length} món
                           </div>
                         </div>
                       </div>

@@ -3,9 +3,9 @@ const { PrismaClient, ShiftType, ShiftStatus } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function seedThang9FromExcel() {
-  console.log('🌱 Reading public/Lịch làm việc.xlsx - Sheet "Tháng 9"...');
+  console.log('🌱 Reading private-data/Lịch làm việc.xlsx - Sheet "Tháng 9"...');
   
-  const wb = XLSX.readFile('public/Lịch làm việc.xlsx');
+  const wb = XLSX.readFile('private-data/Lịch làm việc.xlsx');
   const ws = wb.Sheets['Tháng 9'];
   const rawData = XLSX.utils.sheet_to_json(ws, { header: 1 });
 

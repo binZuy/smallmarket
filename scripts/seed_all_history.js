@@ -5,9 +5,9 @@ const fs = require('fs');
 const prisma = new PrismaClient();
 
 async function seedAllHistory() {
-  console.log('🌱 Seeding ALL historical attendance data (Tháng 8 & Tháng 9) from public/Lịch làm việc.xlsx...');
+  console.log('🌱 Seeding ALL historical attendance data (Tháng 8 & Tháng 9) from private-data/Lịch làm việc.xlsx...');
 
-  const wb = XLSX.readFile('public/Lịch làm việc.xlsx');
+  const wb = XLSX.readFile('private-data/Lịch làm việc.xlsx');
 
   // 1. Ensure all employees from both sheets exist
   const empNames = new Set();

@@ -6,7 +6,7 @@ import { FileSpreadsheet, Save, Loader2, Check } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
-import FinancePasswordGuard from '@/components/FinancePasswordGuard';
+import { vnDateKey } from '@/lib/time';
 
 type TransactionType = 'INCOME' | 'EXPENSE';
 
@@ -31,7 +31,7 @@ interface DailyRecord {
 }
 
 export default function FinanceMonthlyDashboard() {
-  const [currentMonth, setCurrentMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [currentMonth, setCurrentMonth] = useState(vnDateKey().slice(0, 7));
   const [daysInMonth, setDaysInMonth] = useState<DailyRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -216,7 +216,7 @@ export default function FinanceMonthlyDashboard() {
   };
 
   return (
-    <FinancePasswordGuard>
+    <>
       <div className="min-h-screen bg-[#F0FDF4] font-sans text-gray-900 pb-12">
         <Navbar />
         <div className="max-w-[1400px] mx-auto space-y-6 mt-4 p-2 md:p-8 pt-0">
@@ -378,6 +378,6 @@ export default function FinanceMonthlyDashboard() {
 
         </div>
       </div>
-    </FinancePasswordGuard>
+    </>
   );
 }
