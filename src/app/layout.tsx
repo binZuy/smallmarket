@@ -14,7 +14,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi">
-      <body className="bg-[#F0FDF4] text-gray-900 antialiased min-h-screen text-lg font-medium">
+      <body className="bg-slate-50 text-slate-900 antialiased min-h-screen text-lg font-medium">
         {children}
       </body>
     </html>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { normalizeVatRate } from '@/lib/minvoice/tax';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -36,7 +37,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, costPrice, sellingPrice, unit, stockQuantity, minStockLevel, category } = body;
+    const {
+      name,
+      sku,
+      costPrice,
+      sellingPrice,
+      unit,
+      vatRate,
+      hasInputInvoice,
+      costIncludesVat,
+      stockQuantity,
+      minStockLevel,
+      category,
+    } = body;
 
     if (!name || name.trim() === '') {
       return NextResponse.json(
@@ -55,9 +68,13 @@ export async function POST(request: Request) {
     const product = await prisma.product.create({
       data: {
         name: name.trim(),
+        sku: typeof sku === 'string' && sku.trim() ? sku.trim() : null,
         costPrice: initialCost,
         sellingPrice: Number(sellingPrice) || 0,
         unit: unit || 'cái',
+        vatRate: normalizeVatRate(vatRate),
+        hasInputInvoice: hasInputInvoice !== undefined ? Boolean(hasInputInvoice) : true,
+        costIncludesVat: costIncludesVat !== undefined ? Boolean(costIncludesVat) : true,
         stockQuantity: initialStock,
         minStockLevel: Number(minStockLevel) || 5,
         category: category?.trim() || 'Hàng hoá',

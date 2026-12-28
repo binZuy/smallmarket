@@ -376,15 +376,15 @@ export default function InventoryPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#fdf7f4] flex flex-col font-sans pb-16">
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-16">
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-3 space-y-3">
         {/* Header Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-200/60 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-[#2d1b22] flex items-center gap-2">
-              <Boxes className="w-6 h-6 text-rose-500" />
+            <h1 className="text-xl sm:text-2xl font-black text-[#0f172a] flex items-center gap-2">
+              <Boxes className="w-6 h-6 text-emerald-600" />
               Bảng Kê Hàng Hóa, Giá Nhập & Giá Bán
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">
@@ -402,10 +402,10 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={fetchInventory}
-              className="p-1.5 bg-white border border-rose-200 rounded-lg text-slate-700 hover:bg-rose-50 transition-all"
+              className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 transition-all"
               title="Làm mới"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-rose-500' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
             </button>
           </div>
         </div>
@@ -413,14 +413,14 @@ export default function InventoryPage() {
         {/* 4 Summary KPI Cards */}
         {summary && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Tổng Tồn Kho</span>
-                <span className="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
+                <span className="p-1.5 bg-slate-100 text-emerald-600 rounded-lg">
                   <Package className="w-4 h-4" />
                 </span>
               </div>
-              <div className="mt-1 text-lg sm:text-xl font-black text-[#2d1b22]">
+              <div className="mt-1 text-lg sm:text-xl font-black text-[#0f172a]">
                 {summary.totalStockUnits.toLocaleString('vi-VN')} <span className="text-xs font-bold text-slate-400">đơn vị</span>
               </div>
               <div className="text-[11px] text-slate-500 font-medium mt-0.5">
@@ -428,7 +428,7 @@ export default function InventoryPage() {
               </div>
             </div>
 
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Tổng Tiền Vốn Tồn</span>
                 <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
@@ -443,7 +443,7 @@ export default function InventoryPage() {
               </div>
             </div>
 
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Tổng Doanh Thu Dự Kiến</span>
                 <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
@@ -458,15 +458,15 @@ export default function InventoryPage() {
               </div>
             </div>
 
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Cảnh Báo Nhập Thêm</span>
-                <span className="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
+                <span className="p-1.5 bg-slate-100 text-emerald-600 rounded-lg">
                   <AlertTriangle className="w-4 h-4" />
                 </span>
               </div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-lg sm:text-xl font-black text-rose-600">
+                <span className="text-lg sm:text-xl font-black text-emerald-600">
                   {summary.lowStockCount + summary.outOfStockCount}
                 </span>
                 <span className="text-xs font-bold text-slate-400">mặt hàng</span>
@@ -479,13 +479,13 @@ export default function InventoryPage() {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1.5 p-1 bg-white border border-rose-200/60 rounded-xl overflow-x-auto shadow-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-white border border-slate-200/60 rounded-xl overflow-x-auto shadow-xs">
           <button
             onClick={() => setActiveTab('stock')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'stock'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -496,8 +496,8 @@ export default function InventoryPage() {
             onClick={() => setActiveTab('import')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'import'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -508,8 +508,8 @@ export default function InventoryPage() {
             onClick={() => setActiveTab('export')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'export'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <ArrowUpFromLine className="w-3.5 h-3.5" />
@@ -520,8 +520,8 @@ export default function InventoryPage() {
             onClick={() => setActiveTab('history')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'history'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <History className="w-3.5 h-3.5" />
@@ -531,9 +531,9 @@ export default function InventoryPage() {
 
         {/* TAB 1: KHO HÀNG & TỒN KHO - FULL DETAIL INVOICE STYLE */}
         {activeTab === 'stock' && (
-          <div className="bg-white rounded-xl border border-rose-200/60 shadow-xs overflow-hidden space-y-2">
+          <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden space-y-2">
             {/* Search & Status Filters */}
-            <div className="p-3 border-b border-rose-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <div className="p-3 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
               <div className="relative w-full sm:w-80">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -541,7 +541,7 @@ export default function InventoryPage() {
                   placeholder="Tìm theo tên sản phẩm hoặc nguyên liệu..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium"
+                  className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                 />
               </div>
 
@@ -570,8 +570,8 @@ export default function InventoryPage() {
                   onClick={() => setStatusFilter('out')}
                   className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                     statusFilter === 'out'
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-100 text-emerald-700 hover:bg-rose-100'
                   }`}
                 >
                   Hết hàng ({summary?.outOfStockCount || 0})
@@ -588,8 +588,8 @@ export default function InventoryPage() {
                 onClick={() => setCategoryFilter('all')}
                 className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap transition-all ${
                   categoryFilter === 'all'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-rose-50/60 text-slate-600 hover:bg-rose-100'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-rose-100'
                 }`}
               >
                 Tất cả ({products.length})
@@ -613,8 +613,8 @@ export default function InventoryPage() {
                     onClick={() => setCategoryFilter(cat)}
                     className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap transition-all ${
                       categoryFilter === cat
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-rose-50/60 text-slate-600 hover:bg-rose-100'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-rose-100'
                     }`}
                   >
                     {cat}
@@ -623,9 +623,9 @@ export default function InventoryPage() {
             </div>
 
             {/* COMPREHENSIVE INVOICE-STYLE INVENTORY TABLE */}
-            <div className="overflow-x-auto border-t border-rose-100">
+            <div className="overflow-x-auto border-t border-slate-200">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[#f7ece8] text-slate-800 font-black border-b border-rose-200 uppercase tracking-wider text-[11px]">
+                <thead className="bg-[#f7ece8] text-slate-800 font-black border-b border-slate-200 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-2.5 px-2 text-center w-10">STT</th>
                     <th className="py-2.5 px-3 min-w-[180px]">Tên Hàng / Nguyên Liệu</th>
@@ -635,7 +635,7 @@ export default function InventoryPage() {
                     <th className="py-2.5 px-3 text-right whitespace-nowrap bg-amber-50/70 border-x border-amber-100">
                       Đơn Giá Nhập (Vốn/ĐVT)
                     </th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap bg-rose-50/70 border-r border-rose-100">
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap bg-slate-100/70 border-r border-slate-200">
                       Đơn Giá Bán (Bán/ĐVT)
                     </th>
                     <th className="py-2.5 px-3 text-right whitespace-nowrap bg-emerald-50/70 border-r border-emerald-100">
@@ -658,7 +658,7 @@ export default function InventoryPage() {
                     const potentialProfit = p.sellingValue - p.costValue;
 
                     return (
-                      <tr key={p.id} className="hover:bg-rose-50/40 transition-colors">
+                      <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
                         {/* STT */}
                         <td className="py-2.5 px-2 text-center font-bold text-slate-400">
                           {idx + 1}
@@ -666,7 +666,7 @@ export default function InventoryPage() {
 
                         {/* Tên Hàng */}
                         <td className="py-2.5 px-3">
-                          <div className="font-bold text-[#2d1b22] text-xs sm:text-sm">{p.name}</div>
+                          <div className="font-bold text-[#0f172a] text-xs sm:text-sm">{p.name}</div>
                           {p.category === 'Nguyên liệu pha chế' && (
                             <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
                               <Coffee className="w-2.5 h-2.5" /> Nguyên liệu quầy nước
@@ -697,7 +697,7 @@ export default function InventoryPage() {
                           <span
                             className={`font-black text-xs sm:text-sm px-2 py-0.5 rounded-md ${
                               p.stockQuantity <= 0
-                                ? 'bg-rose-100 text-rose-700 font-extrabold'
+                                ? 'bg-rose-100 text-emerald-700 font-extrabold'
                                 : p.stockQuantity <= (p.minStockLevel || 5)
                                 ? 'bg-amber-100 text-amber-800 font-extrabold'
                                 : 'text-slate-900'
@@ -717,11 +717,11 @@ export default function InventoryPage() {
                         </td>
 
                         {/* Đơn Giá Bán */}
-                        <td className="py-2.5 px-3 text-right font-black text-rose-700 bg-rose-50/40 border-r border-rose-100 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-black text-emerald-700 bg-slate-50/70 border-r border-slate-200 whitespace-nowrap">
                           {p.sellingPrice > 0 ? (
                             <>
                               {formatVND(p.sellingPrice)}
-                              <div className="text-[9px] text-rose-600/80 font-normal">đ / {p.unit}</div>
+                              <div className="text-[9px] text-emerald-600/80 font-normal">đ / {p.unit}</div>
                             </>
                           ) : (
                             <span className="text-slate-400 font-normal">Chưa bán</span>
@@ -762,7 +762,7 @@ export default function InventoryPage() {
                         {/* Trạng Thái */}
                         <td className="py-2.5 px-2 text-center whitespace-nowrap">
                           {p.stockStatus === 'OUT_OF_STOCK' ? (
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700">
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-emerald-700">
                               HẾT
                             </span>
                           ) : p.stockStatus === 'LOW_STOCK' ? (
@@ -780,7 +780,7 @@ export default function InventoryPage() {
                         <td className="py-2.5 px-2 text-center whitespace-nowrap">
                           <button
                             onClick={() => handleOpenEdit(p)}
-                            className="p-1.5 text-rose-600 hover:bg-rose-100 rounded-lg transition-all"
+                            className="p-1.5 text-emerald-600 hover:bg-rose-100 rounded-lg transition-all"
                             title="Chỉnh sửa đơn giá & tồn kho"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -801,12 +801,12 @@ export default function InventoryPage() {
 
                 {/* SUMMARY FOOTER ROW */}
                 {filteredProducts.length > 0 && (
-                  <tfoot className="bg-[#f5e6e1] font-black text-xs text-slate-900 border-t-2 border-rose-300">
+                  <tfoot className="bg-[#f5e6e1] font-black text-xs text-slate-900 border-t-2 border-emerald-400">
                     <tr>
                       <td colSpan={4} className="py-3 px-3 uppercase tracking-wider text-[11px]">
                         TỔNG CỘNG ({filteredProducts.length} mặt hàng)
                       </td>
-                      <td className="py-3 px-3 text-center text-rose-950 font-black">
+                      <td className="py-3 px-3 text-center text-slate-900 font-black">
                         {totalFilteredUnits.toLocaleString('vi-VN')}
                       </td>
                       <td colSpan={3} className="py-3 px-3 text-center text-slate-400 font-normal">
@@ -834,10 +834,10 @@ export default function InventoryPage() {
 
         {/* TAB 2: NHẬP HÀNG (STOCK IN) */}
         {activeTab === 'import' && (
-          <form onSubmit={handleImportSubmit} className="bg-white rounded-xl border border-rose-200/60 p-4 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-rose-100 pb-2.5">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <ArrowDownToLine className="w-4 h-4 text-rose-500" />
+          <form onSubmit={handleImportSubmit} className="bg-white rounded-xl border border-slate-200/60 p-4 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <ArrowDownToLine className="w-4 h-4 text-emerald-600" />
                 Tạo Phiếu Nhập Hàng / Nhập Nguyên Liệu Mới
               </h2>
               <div className="text-xs font-bold text-slate-500">
@@ -855,7 +855,7 @@ export default function InventoryPage() {
                   placeholder="VD: Đại lý Vũ Gia, NPP Trang Chiến, Đại lý pha chế..."
                   value={importSupplier}
                   onChange={(e) => setImportSupplier(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium"
+                  className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                 />
               </div>
 
@@ -868,7 +868,7 @@ export default function InventoryPage() {
                   placeholder="Ghi chú thêm về chuyến hàng..."
                   value={importNotes}
                   onChange={(e) => setImportNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium"
+                  className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                 />
               </div>
             </div>
@@ -882,7 +882,7 @@ export default function InventoryPage() {
                 <button
                   type="button"
                   onClick={handleAddImportItem}
-                  className="flex items-center gap-1 px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold transition-all"
+                  className="flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-rose-100 text-emerald-700 rounded-lg text-xs font-bold transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Thêm Dòng</span>
@@ -893,7 +893,7 @@ export default function InventoryPage() {
                 {importItems.map((item, idx) => (
                   <div
                     key={idx}
-                    className="p-3 bg-rose-50/30 border border-rose-200/60 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+                    className="p-3 bg-slate-50/50 border border-slate-200/60 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
                   >
                     <div className="sm:col-span-4">
                       <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
@@ -902,7 +902,7 @@ export default function InventoryPage() {
                       <select
                         value={item.productId}
                         onChange={(e) => handleSelectProductForImport(idx, e.target.value)}
-                        className="w-full px-2 py-1.5 text-xs bg-white border border-rose-200 rounded-lg font-medium focus:ring-2 focus:ring-rose-400"
+                        className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-medium focus:ring-2 focus:ring-emerald-500"
                       >
                         <option value="">-- Hoặc nhập tên mới bên dưới --</option>
                         {products.map((p) => (
@@ -922,7 +922,7 @@ export default function InventoryPage() {
                               updated[idx].name = e.target.value;
                               setImportItems(updated);
                             }}
-                            className="px-2 py-1 text-xs bg-white border border-rose-200 rounded-lg font-medium"
+                            className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg font-medium"
                           />
                           <input
                             type="text"
@@ -933,7 +933,7 @@ export default function InventoryPage() {
                               updated[idx].unit = e.target.value;
                               setImportItems(updated);
                             }}
-                            className="px-2 py-1 text-xs bg-white border border-rose-200 rounded-lg font-medium"
+                            className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg font-medium"
                           />
                         </div>
                       )}
@@ -953,7 +953,7 @@ export default function InventoryPage() {
                           updated[idx].quantity = Math.max(0, Math.floor(Number(e.target.value)));
                           setImportItems(updated);
                         }}
-                        className="w-full px-2 py-1.5 text-xs bg-white border border-rose-200 rounded-lg font-bold text-center"
+                        className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold text-center"
                       />
                     </div>
 
@@ -971,7 +971,7 @@ export default function InventoryPage() {
                           updated[idx].costPrice = Number(e.target.value) || 0;
                           setImportItems(updated);
                         }}
-                        className="w-full px-2 py-1.5 text-xs bg-white border border-rose-200 rounded-lg font-bold text-right"
+                        className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold text-right"
                       />
                     </div>
 
@@ -979,7 +979,7 @@ export default function InventoryPage() {
                       <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
                         Thành tiền:
                       </label>
-                      <div className="text-xs font-black text-rose-600 py-1.5">
+                      <div className="text-xs font-black text-emerald-600 py-1.5">
                         {formatVND((Number(item.quantity) || 0) * (Number(item.costPrice) || 0))}
                       </div>
                     </div>
@@ -989,7 +989,7 @@ export default function InventoryPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveImportItem(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-100 rounded-lg transition-all"
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-rose-100 rounded-lg transition-all"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1007,7 +1007,7 @@ export default function InventoryPage() {
                   type="checkbox"
                   checked={recordExpense}
                   onChange={(e) => setRecordExpense(e.target.checked)}
-                  className="rounded text-rose-600 focus:ring-rose-400 w-4 h-4"
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                 />
                 <span className="text-xs font-bold text-slate-800">
                   Tự động ghi nhận số tiền nhập vào Sổ Quỹ (Chi phí)
@@ -1040,16 +1040,16 @@ export default function InventoryPage() {
             </div>
 
             {/* Total and Submit */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-rose-100">
-              <div className="text-sm font-black text-[#2d1b22]">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-200">
+              <div className="text-sm font-black text-[#0f172a]">
                 Tổng Tiền Phiếu Nhập:{' '}
-                <span className="text-rose-600 text-lg font-black">{formatVND(totalImportCalc)}</span>
+                <span className="text-emerald-600 text-lg font-black">{formatVND(totalImportCalc)}</span>
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmittingImport}
-                className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-black rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-rose-600 hover:to-amber-600 text-white font-black rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2"
               >
                 {isSubmittingImport ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
@@ -1064,10 +1064,10 @@ export default function InventoryPage() {
 
         {/* TAB 3: XUẤT KHO / HUỶ HÀNG / XUẤT DÙNG (STOCK OUT) */}
         {activeTab === 'export' && (
-          <form onSubmit={handleExportSubmit} className="bg-white rounded-xl border border-rose-200/60 p-4 shadow-xs space-y-4 max-w-xl mx-auto">
-            <div className="border-b border-rose-100 pb-2.5">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <ArrowUpFromLine className="w-4 h-4 text-rose-500" />
+          <form onSubmit={handleExportSubmit} className="bg-white rounded-xl border border-slate-200/60 p-4 shadow-xs space-y-4 max-w-xl mx-auto">
+            <div className="border-b border-slate-200 pb-2.5">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <ArrowUpFromLine className="w-4 h-4 text-emerald-600" />
                 Tạo Phiếu Xuất Kho / Xuất Dùng / Kiểm Kê
               </h2>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -1104,7 +1104,7 @@ export default function InventoryPage() {
                   }}
                   className={`py-2 px-2 rounded-lg text-xs font-bold border transition-all text-center ${
                     exportReason === 'DAMAGE'
-                      ? 'bg-rose-50 border-rose-400 text-rose-700 font-black'
+                      ? 'bg-slate-100 border-rose-400 text-emerald-700 font-black'
                       : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -1150,7 +1150,7 @@ export default function InventoryPage() {
               <select
                 value={exportProductId}
                 onChange={(e) => setExportProductId(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-semibold"
+                className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
                 required
               >
                 <option value="">-- Chọn mặt hàng / nguyên liệu --</option>
@@ -1171,7 +1171,7 @@ export default function InventoryPage() {
                 min="1"
                 value={exportQty || ''}
                 onChange={(e) => setExportQty(Math.max(0, Math.floor(Number(e.target.value))))}
-                className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-bold"
+                className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold"
                 required
               />
             </div>
@@ -1185,7 +1185,7 @@ export default function InventoryPage() {
                 placeholder="VD: Xuất 2 túi đường + 1 gói trà đen pha trà sữa..."
                 value={exportNotes}
                 onChange={(e) => setExportNotes(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium"
+                className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
               />
             </div>
 
@@ -1206,10 +1206,10 @@ export default function InventoryPage() {
 
         {/* TAB 4: LỊCH SỬ XUẤT NHẬP */}
         {activeTab === 'history' && (
-          <div className="bg-white rounded-xl border border-rose-200/60 shadow-xs overflow-hidden">
-            <div className="p-3 border-b border-rose-100 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <History className="w-4 h-4 text-rose-500" />
+          <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden">
+            <div className="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <History className="w-4 h-4 text-emerald-600" />
                 Nhật Ký Biến Động Kho (Input - Output)
               </h2>
 
@@ -1248,8 +1248,8 @@ export default function InventoryPage() {
                   onClick={() => setHistoryTypeFilter('DAMAGE')}
                   className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
                     historyTypeFilter === 'DAMAGE'
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-rose-50 text-rose-700'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-100 text-emerald-700'
                   }`}
                 >
                   Hư hỏng
@@ -1259,7 +1259,7 @@ export default function InventoryPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-rose-50/60 text-slate-700 font-black border-b border-rose-100 uppercase tracking-wider text-[11px]">
+                <thead className="bg-slate-100 text-slate-700 font-black border-b border-slate-200 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3">Thời Gian</th>
                     <th className="py-2.5 px-3">Mã Phiếu</th>
@@ -1273,7 +1273,7 @@ export default function InventoryPage() {
                 </thead>
                 <tbody className="divide-y divide-rose-100/70 font-medium">
                   {history.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-rose-50/40 transition-colors">
+                    <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-2 px-3 text-slate-500 whitespace-nowrap">
                         {formatVNDateTime(tx.createdAt)}
                       </td>
@@ -1290,7 +1290,7 @@ export default function InventoryPage() {
                             - XUẤT DÙNG / BÁN
                           </span>
                         ) : tx.type === 'DAMAGE' ? (
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-emerald-800">
                             - HƯ HỎNG
                           </span>
                         ) : (
@@ -1299,7 +1299,7 @@ export default function InventoryPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-2 px-3 font-bold text-[#2d1b22]">
+                      <td className="py-2 px-3 font-bold text-[#0f172a]">
                         {tx.productName}
                       </td>
                       <td className="py-2 px-3 text-center font-black">
@@ -1333,13 +1333,13 @@ export default function InventoryPage() {
         {/* Modal: Quick Edit Product Stock & Prices with Real-time Profit Preview */}
         {editingProduct && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
-            <div className="bg-white rounded-2xl max-w-md w-full p-4 border border-rose-200 shadow-xl space-y-3">
-              <div className="flex items-center justify-between border-b border-rose-100 pb-2">
+            <div className="bg-white rounded-2xl max-w-md w-full p-4 border border-slate-200 shadow-xl space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <div>
-                  <h3 className="font-black text-sm text-[#2d1b22]">
+                  <h3 className="font-black text-sm text-[#0f172a]">
                     Chỉnh Sửa Giá & Tồn Kho
                   </h3>
-                  <p className="text-[11px] font-bold text-rose-600 truncate max-w-xs">
+                  <p className="text-[11px] font-bold text-emerald-600 truncate max-w-xs">
                     {editingProduct.name}
                   </p>
                 </div>
@@ -1361,7 +1361,7 @@ export default function InventoryPage() {
                       type="text"
                       value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-rose-200 rounded-lg font-bold"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold"
                     />
                   </div>
                   <div>
@@ -1372,7 +1372,7 @@ export default function InventoryPage() {
                       type="text"
                       value={editUnit}
                       onChange={(e) => setEditUnit(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-rose-200 rounded-lg font-bold"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold"
                     />
                   </div>
                 </div>
@@ -1386,7 +1386,7 @@ export default function InventoryPage() {
                       type="number"
                       value={editStock}
                       onChange={(e) => setEditStock(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 border border-rose-200 rounded-lg font-black text-base text-rose-600"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-black text-base text-emerald-600"
                     />
                   </div>
                   <div>
@@ -1397,7 +1397,7 @@ export default function InventoryPage() {
                       type="number"
                       value={editMinStock}
                       onChange={(e) => setEditMinStock(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 border border-rose-200 rounded-lg font-bold"
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold"
                     />
                   </div>
                 </div>
@@ -1424,7 +1424,7 @@ export default function InventoryPage() {
                       step="any"
                       value={editPrice}
                       onChange={(e) => setEditPrice(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 border border-rose-300 bg-rose-50/50 rounded-lg font-bold text-rose-700"
+                      className="w-full px-3 py-1.5 border border-emerald-400 bg-slate-50 rounded-lg font-bold text-emerald-700"
                     />
                   </div>
                 </div>
@@ -1440,12 +1440,12 @@ export default function InventoryPage() {
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-emerald-200/60">
                     <span>Tổng vốn lô hàng tồn: <b className="text-amber-800">{formatVND(editStock * editCost)}</b></span>
-                    <span>Doanh thu dự kiến: <b className="text-rose-800">{formatVND(editStock * editPrice)}</b></span>
+                    <span>Doanh thu dự kiến: <b className="text-emerald-800">{formatVND(editStock * editPrice)}</b></span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-rose-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setEditingProduct(null)}
@@ -1457,7 +1457,7 @@ export default function InventoryPage() {
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={isSavingEdit}
-                  className="px-4 py-1.5 text-xs font-black bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-all flex items-center gap-1.5"
+                  className="px-4 py-1.5 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-all flex items-center gap-1.5"
                 >
                   {isSavingEdit && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>Lưu Thay Đổi</span>

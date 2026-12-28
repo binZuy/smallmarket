@@ -6,6 +6,42 @@ export const SESSION_COOKIE = 'sm_session';
 export const ROLE_COOKIE = 'sm_role'; // chỉ để giao diện ẩn/hiện menu, máy chủ không tin cookie này
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
+// Sổ Quỹ và ảnh/file đối chiếu của Sổ Quỹ chỉ dành cho admin
+export const ADMIN_ONLY_PREFIXES = [
+  '/finance',
+  '/api/finance',
+  '/api/transactions',
+  '/image',
+  '/chitiet_sotay.csv',
+] as const;
+
+export const underPath = (path: string, prefix: string) =>
+  path === prefix || path.startsWith(`${prefix}/`);
+
+export const isAdminOnlyPath = (pathname: string): boolean =>
+  ADMIN_ONLY_PREFIXES.some((prefix) => underPath(pathname, prefix));
+
+// Chuẩn hóa đường dẫn chuyển hướng sau đăng nhập: tránh vòng lặp /login, tránh mở raw /api, và tự đưa staff về '/' nếu đích là trang chỉ dành cho admin
+export function sanitizeNextPath(rawNext: string | null | undefined, role?: Role | null): string {
+  if (!rawNext || typeof rawNext !== 'string') return '/';
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/';
+
+  try {
+    const parsed = new URL(trimmed, 'http://localhost');
+    const pathname = decodeURIComponent(parsed.pathname);
+    if (underPath(pathname, '/login') || underPath(pathname, '/api')) {
+      return '/';
+    }
+    if (role === 'staff' && isAdminOnlyPath(pathname)) {
+      return '/';
+    }
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return '/';
+  }
+}
+
 const accountFor = (role: Role) =>
   role === 'admin'
     ? { username: process.env.ADMIN_USERNAME || 'admin', password: process.env.ADMIN_PASSWORD || '' }

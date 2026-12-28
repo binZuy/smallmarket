@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Lock } from 'lucide-react';
 
 export default function LoginPage() {
@@ -8,44 +9,91 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const [requireAdmin, setRequireAdmin] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setRequireAdmin(params.get('admin') === '1');
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    let shouldKeepLoading = false;
     try {
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get('next') || '/';
+      const isAdminPrompt = params.get('admin') === '1';
+
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({
+          username,
+          password,
+          next,
+          requireAdmin: isAdminPrompt,
+        }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || 'Không đăng nhập được');
         setPassword('');
         return;
       }
-      // Chỉ chuyển tới đường dẫn nội bộ
-      const next = new URLSearchParams(window.location.search).get('next') || '/';
-      const target = new URL(next, window.location.origin);
-      window.location.assign(target.origin === window.location.origin ? target.pathname : '/');
+
+      // Kiểm tra trình duyệt có lưu được cookie không (tránh bị kẹt ngầm khi mở trong khung nhúng/webview chặn cookie)
+      if (!document.cookie.includes('sm_role=')) {
+        setError(
+          'Đăng nhập đúng nhưng trình duyệt đang chặn Cookie phiên (thường gặp khi mở trong khung nhúng hoặc Zalo/Messenger). Vui lòng mở trực tiếp bằng Chrome hoặc Safari.'
+        );
+        return;
+      }
+
+      // Giữ trạng thái loading cho tới khi trang mới tải hoàn tất, dùng replace để không bị lùi lại trang /login
+      shouldKeepLoading = true;
+      setRedirecting(true);
+      const destination =
+        typeof data.redirectTo === 'string' && data.redirectTo.startsWith('/')
+          ? data.redirectTo
+          : '/';
+      window.location.replace(destination);
     } catch {
       setError('Lỗi kết nối, vui lòng thử lại');
     } finally {
-      setLoading(false);
+      if (!shouldKeepLoading) {
+        setLoading(false);
+      }
     }
   };
 
   return (
-    <main className="min-h-screen bg-[#2d1b22] flex items-center justify-center p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-2xl">
+    <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="p-3 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 text-white">
+          <div className="p-3 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-md">
             <Lock className="w-7 h-7" />
           </div>
           <h1 className="text-xl font-black text-slate-900">Đăng nhập cửa hàng</h1>
           <p className="text-sm text-slate-500 font-medium">Nhập tài khoản và mật khẩu của bạn</p>
         </div>
+
+        {requireAdmin && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 space-y-1">
+            <p>
+              Mục bạn vừa mở chỉ dành cho tài khoản <strong>Admin</strong>.
+            </p>
+            <Link href="/" className="inline-block text-emerald-700 font-bold hover:underline">
+              ← Quay về trang Bán Hàng
+            </Link>
+          </div>
+        )}
+
         <input
           type="text"
           name="username"
@@ -58,7 +106,7 @@ export default function LoginPage() {
           onChange={(e) => setUsername(e.target.value)}
           placeholder="Tên tài khoản"
           aria-label="Tên tài khoản"
-          className="w-full px-4 py-3 border-2 border-rose-200 rounded-xl font-bold focus:outline-none focus:border-rose-500"
+          className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl font-bold focus:outline-none focus:border-emerald-600"
         />
         <input
           type="password"
@@ -69,15 +117,15 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Mật khẩu"
-          className="w-full px-4 py-3 border-2 border-rose-200 rounded-xl font-bold focus:outline-none focus:border-rose-500"
+          className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl font-bold focus:outline-none focus:border-emerald-600"
         />
-        {error && <p role="alert" className="text-sm font-bold text-rose-600">{error}</p>}
+        {error && <p role="alert" className="text-sm font-bold text-red-600">{error}</p>}
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black disabled:opacity-50"
+          className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition-colors disabled:opacity-50"
         >
-          {loading ? 'Đang kiểm tra...' : 'Đăng nhập'}
+          {redirecting ? 'Đang vào cửa hàng...' : loading ? 'Đang kiểm tra...' : 'Đăng nhập'}
         </button>
       </form>
     </main>

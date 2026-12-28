@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE, isAuthConfigured, readSession } from '@/lib/auth';
-
-// Sổ Quỹ và ảnh/file đối chiếu của Sổ Quỹ chỉ dành cho admin
-const ADMIN_ONLY = ['/finance', '/api/finance', '/api/transactions', '/image', '/chitiet_sotay.csv'];
-
-const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+import {
+  SESSION_COOKIE,
+  isAdminOnlyPath,
+  isAuthConfigured,
+  readSession,
+  sanitizeNextPath,
+  underPath,
+} from '@/lib/auth';
 
 function hostOf(origin: string): string | null {
   try {
@@ -16,7 +18,7 @@ function hostOf(origin: string): string | null {
 
 export async function middleware(request: NextRequest) {
   const path = decodeURIComponent(request.nextUrl.pathname);
-  const isApi = under(path, '/api');
+  const isApi = underPath(path, '/api');
   const deny = (status: number, error: string) => NextResponse.json({ error }, { status });
 
   // Thiếu cấu hình thì khóa hết, không mở cửa mặc định
@@ -27,14 +29,26 @@ export async function middleware(request: NextRequest) {
   // Chặn trang web khác gửi lệnh thay đổi dữ liệu bằng phiên của người dùng
   if (isApi && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
     const origin = request.headers.get('origin');
-    const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0].trim();
+    const host = forwardedHost || request.headers.get('host');
     if (origin && hostOf(origin) !== host) return deny(403, 'Nguồn yêu cầu không hợp lệ');
   }
 
-  if (path === '/login' || under(path, '/api/auth')) return NextResponse.next();
+  if (underPath(path, '/api/auth')) return NextResponse.next();
 
   const role = await readSession(request.cookies.get(SESSION_COOKIE)?.value);
-  const adminOnly = ADMIN_ONLY.some((prefix) => under(path, prefix));
+
+  // Nếu đã đăng nhập hợp lệ mà vẫn đang ở /login thì tự chuyển thẳng vào trang đích (trừ trường hợp staff chủ động đổi sang admin để vào Sổ Quỹ)
+  if (path === '/login') {
+    const wantsAdminSwitch = request.nextUrl.searchParams.get('admin') === '1';
+    if (role === 'admin' || (role === 'staff' && !wantsAdminSwitch)) {
+      const destination = sanitizeNextPath(request.nextUrl.searchParams.get('next'), role);
+      return NextResponse.redirect(new URL(destination, request.url));
+    }
+    return NextResponse.next();
+  }
+
+  const adminOnly = isAdminOnlyPath(path);
 
   if (role === 'admin' || (role === 'staff' && !adminOnly)) return NextResponse.next();
 
@@ -47,11 +61,11 @@ export async function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = '/login';
   url.search = '';
-  url.searchParams.set('next', request.nextUrl.pathname);
+  url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
   if (role) url.searchParams.set('admin', '1');
   return NextResponse.redirect(url);
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

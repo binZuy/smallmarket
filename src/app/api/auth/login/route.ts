@@ -1,5 +1,13 @@
 import { NextResponse } from 'next/server';
-import { ROLE_COOKIE, SESSION_COOKIE, SESSION_SECONDS, checkLogin, createSession } from '@/lib/auth';
+import {
+  ROLE_COOKIE,
+  SESSION_COOKIE,
+  SESSION_SECONDS,
+  checkLogin,
+  createSession,
+  isAdminOnlyPath,
+  sanitizeNextPath,
+} from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -29,10 +37,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Sai tên tài khoản hoặc mật khẩu' }, { status: 401 });
   }
 
+  // Nếu người dùng đang đứng ở màn nâng quyền vào Sổ Quỹ (?admin=1) nhưng lại gõ tài khoản staff thì báo rõ lỗi thay vì chuyển trang rồi bị đá ngược lại /login
+  const rawNext = typeof body?.next === 'string' ? body.next : null;
+  const requireAdmin = Boolean(body?.requireAdmin);
+  if (requireAdmin && role !== 'admin' && rawNext && isAdminOnlyPath(rawNext.split('?')[0])) {
+    return NextResponse.json(
+      { error: 'Mục Sổ Quỹ chỉ dành cho Admin. Vui lòng nhập tài khoản Admin hoặc quay về Bán Hàng.' },
+      { status: 403 }
+    );
+  }
+
   failures.delete(ip);
-  const secure =
-    (request.headers.get('x-forwarded-proto') || new URL(request.url).protocol.replace(':', '')) === 'https';
-  const response = NextResponse.json({ role });
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+  const urlProto = new URL(request.url).protocol.replace(':', '');
+  const secure = (forwardedProto || urlProto) === 'https';
+
+  const redirectTo = sanitizeNextPath(rawNext, role);
+  const response = NextResponse.json(
+    { role, redirectTo },
+    { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+  );
   const options = { path: '/', sameSite: 'lax' as const, secure, maxAge: SESSION_SECONDS };
   response.cookies.set(SESSION_COOKIE, await createSession(role), { ...options, httpOnly: true });
   response.cookies.set(ROLE_COOKIE, role, options);

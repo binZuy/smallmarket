@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { normalizeVatRate } from '@/lib/minvoice/tax';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -11,7 +12,20 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, costPrice, sellingPrice, unit, isAvailable, stockQuantity, minStockLevel, category } = body;
+    const {
+      name,
+      sku,
+      costPrice,
+      sellingPrice,
+      unit,
+      vatRate,
+      hasInputInvoice,
+      costIncludesVat,
+      isAvailable,
+      stockQuantity,
+      minStockLevel,
+      category,
+    } = body;
 
     if ([costPrice, sellingPrice, stockQuantity, minStockLevel].some((v) => Number(v) < 0)) {
       return NextResponse.json({ error: 'Giá và số lượng không được âm' }, { status: 400 });
@@ -26,9 +40,13 @@ export async function PATCH(
       where: { id },
       data: {
         ...(name !== undefined && { name: name.trim() }),
+        ...(sku !== undefined && { sku: typeof sku === 'string' && sku.trim() ? sku.trim() : null }),
         ...(costPrice !== undefined && { costPrice: Number(costPrice) }),
         ...(sellingPrice !== undefined && { sellingPrice: Number(sellingPrice) }),
         ...(unit !== undefined && { unit }),
+        ...(vatRate !== undefined && { vatRate: normalizeVatRate(vatRate) }),
+        ...(hasInputInvoice !== undefined && { hasInputInvoice: Boolean(hasInputInvoice) }),
+        ...(costIncludesVat !== undefined && { costIncludesVat: Boolean(costIncludesVat) }),
         ...(isAvailable !== undefined && { isAvailable }),
         ...(stockQuantity !== undefined && { stockQuantity: Number(stockQuantity) }),
         ...(minStockLevel !== undefined && { minStockLevel: Number(minStockLevel) }),

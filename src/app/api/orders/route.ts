@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { vnDateKey } from '@/lib/time';
+import { calculateLineTax, type TaxMode } from '@/lib/minvoice/tax';
+import { resolveInvoiceSeries } from '@/lib/minvoice/mapper';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -10,6 +12,7 @@ export async function GET() {
     const orders = await prisma.order.findMany({
       include: {
         items: true,
+        invoice: true,
       },
       orderBy: {
         createdAt: 'desc',
@@ -29,7 +32,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { items, notes, expectedTotal } = body;
+    const { items, notes, expectedTotal, paymentMethod, taxMode, issueInvoice, buyer } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
@@ -37,6 +40,10 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const resolvedPaymentMethod =
+      paymentMethod === 'TRANSFER' || paymentMethod === 'CASH_AND_TRANSFER' ? paymentMethod : 'CASH';
+    const resolvedTaxMode: TaxMode = taxMode === 'EXCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE';
 
     // Gộp số lượng theo sản phẩm. Giá và tên luôn lấy từ database, không tin dữ liệu trình duyệt gửi lên.
     const quantityByProduct = new Map<string, number>();
@@ -63,18 +70,42 @@ export async function POST(request: Request) {
 
     let totalSellingPrice = 0;
     let totalCostPrice = 0;
+    let totalBeforeVat = 0;
+    let totalOutputVat = 0;
+    let totalInputVat = 0;
+    let realProfit = 0;
 
     const formattedItems = products.map((product) => {
       const quantity = quantityByProduct.get(product.id)!;
-      totalSellingPrice += product.sellingPrice * quantity;
+      const tax = calculateLineTax({
+        sellingPrice: product.sellingPrice,
+        costPrice: product.costPrice,
+        quantity,
+        vatRate: product.vatRate,
+        taxMode: resolvedTaxMode,
+        hasInputInvoice: product.hasInputInvoice,
+        costIncludesVat: product.costIncludesVat,
+      });
+
+      totalSellingPrice += tax.lineTotal;
       totalCostPrice += product.costPrice * quantity;
+      totalBeforeVat += tax.lineBeforeVat;
+      totalOutputVat += tax.outputVat;
+      totalInputVat += tax.inputVat;
+      realProfit += tax.realProfit;
 
       return {
         productId: product.id,
         productName: product.name,
+        unit: product.unit,
+        vatRate: tax.vatRate,
         costPrice: product.costPrice,
         sellingPrice: product.sellingPrice,
         quantity,
+        unitPriceBeforeVat: tax.unitPriceBeforeVat,
+        lineBeforeVat: tax.lineBeforeVat,
+        outputVat: tax.outputVat,
+        inputVat: tax.inputVat,
       };
     });
 
@@ -96,6 +127,19 @@ export async function POST(request: Request) {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const orderCode = `HD-${dateStr}-${randomSuffix}`;
 
+    const shouldCreateInvoice =
+      Boolean(issueInvoice) || process.env.MINVOICE_AUTO_ISSUE_ALL === 'true';
+    const buyerType = buyer?.buyerType === 'BUSINESS' ? 'BUSINESS' : 'RETAIL';
+
+    if (shouldCreateInvoice && buyerType === 'BUSINESS') {
+      if (!buyer?.buyerLegalName?.trim() || !buyer?.buyerTaxCode?.trim()) {
+        return NextResponse.json(
+          { error: 'Xuất hóa đơn công ty cần nhập đủ Tên đơn vị và Mã số thuế' },
+          { status: 400 }
+        );
+      }
+    }
+
     const order = await prisma.$transaction(async (tx) => {
       const newOrder = await tx.order.create({
         data: {
@@ -103,13 +147,41 @@ export async function POST(request: Request) {
           totalSellingPrice,
           totalCostPrice,
           profit,
+          paymentMethod: resolvedPaymentMethod,
+          taxMode: resolvedTaxMode,
+          totalBeforeVat,
+          totalOutputVat,
+          totalInputVat,
+          realProfit,
           notes: notes || null,
           items: {
             create: formattedItems,
           },
+          ...(shouldCreateInvoice && {
+            invoice: {
+              create: {
+                keyApi: orderCode,
+                status: 'PENDING',
+                invoiceSeries: resolveInvoiceSeries(),
+                buyerType,
+                buyerDisplayName:
+                  buyer?.buyerDisplayName?.trim() || 'Khách lẻ không lấy hóa đơn',
+                buyerLegalName: buyer?.buyerLegalName?.trim() || null,
+                buyerTaxCode: buyer?.buyerTaxCode?.trim() || null,
+                buyerAddress: buyer?.buyerAddress?.trim() || null,
+                buyerEmail: buyer?.buyerEmail?.trim() || null,
+                buyerPhone: buyer?.buyerPhone?.trim() || null,
+                buyerCitizenId: buyer?.buyerCitizenId?.trim() || null,
+                totalBeforeVat,
+                totalVat: totalOutputVat,
+                totalAmount: totalSellingPrice,
+              },
+            },
+          }),
         },
         include: {
           items: true,
+          invoice: true,
         },
       });
 

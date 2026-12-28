@@ -81,6 +81,10 @@ export async function GET(request: Request) {
     let totalRevenue = 0;
     let totalCost = 0;
     let totalGrossProfit = 0;
+    let totalBeforeVat = 0;
+    let totalOutputVat = 0;
+    let totalInputVat = 0;
+    let totalRealProfit = 0;
 
     const dailyMap: Record<
       string,
@@ -112,6 +116,10 @@ export async function GET(request: Request) {
       totalRevenue += order.totalSellingPrice;
       totalCost += order.totalCostPrice;
       totalGrossProfit += order.profit;
+      totalBeforeVat += order.totalBeforeVat > 0 ? order.totalBeforeVat : order.totalSellingPrice;
+      totalOutputVat += order.totalOutputVat || 0;
+      totalInputVat += order.totalInputVat || 0;
+      totalRealProfit += order.realProfit !== 0 ? order.realProfit : order.profit;
 
       const dayKey = vnDateKey(order.createdAt);
       if (!dailyMap[dayKey]) {
@@ -187,6 +195,7 @@ export async function GET(request: Request) {
     const totalNetProfit = totalGrossProfit - totalExpenses;
     const grossMarginPercent = totalRevenue > 0 ? (totalGrossProfit / totalRevenue) * 100 : 0;
     const netMarginPercent = totalRevenue > 0 ? (totalNetProfit / totalRevenue) * 100 : 0;
+    const netVatPayable = totalOutputVat - totalInputVat;
 
     const productStats = Object.values(productMap).sort(
       (a, b) => b.totalProfit - a.totalProfit
@@ -207,6 +216,11 @@ export async function GET(request: Request) {
         totalExpenses,
         totalNetProfit,
         netMarginPercent: Number(netMarginPercent.toFixed(1)),
+        totalBeforeVat,
+        totalOutputVat,
+        totalInputVat,
+        netVatPayable,
+        totalRealProfit,
       },
       dailyBreakdown,
       productStats,

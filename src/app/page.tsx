@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import ProductSidebar from '@/components/ProductSidebar';
 import ProductIcon from '@/components/ProductIcon';
+import InvoiceModal, { BuyerFormValue, DEFAULT_BUYER_FORM } from '@/components/InvoiceModal';
 import { formatVND } from '@/lib/utils';
 import {
   CheckSquare,
@@ -15,6 +16,10 @@ import {
   RefreshCw,
   ShoppingBag,
   Sparkles,
+  FileText,
+  Printer,
+  Banknote,
+  CreditCard,
 } from 'lucide-react';
 
 interface Product {
@@ -38,7 +43,16 @@ export default function POSPage() {
   const [selectedItems, setSelectedItems] = useState<Record<string, CartItem>>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<{
+    orderId: string;
+    orderCode: string;
+    invoiceStatus?: string;
+    invoiceError?: string | null;
+  } | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'TRANSFER'>('CASH');
+  const [issueInvoice, setIssueInvoice] = useState(false);
+  const [buyerForm, setBuyerForm] = useState<BuyerFormValue>(DEFAULT_BUYER_FORM);
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
 
   // Fetch products from database
   const fetchProducts = async () => {
@@ -136,6 +150,10 @@ export default function POSPage() {
             quantity: item.quantity,
           })),
           expectedTotal: totalSellingPrice,
+          paymentMethod,
+          taxMode: 'INCLUSIVE',
+          issueInvoice,
+          ...(issueInvoice ? { buyer: buyerForm } : {}),
         }),
       });
 
@@ -156,8 +174,29 @@ export default function POSPage() {
       }
 
       const orderData = await res.json();
-      setOrderSuccess(orderData.orderCode);
+      let invoiceStatus: string | undefined;
+      let invoiceError: string | null = null;
+
+      // Bước 2 tách rời: Nếu đơn có bật xuất HĐĐT (hoặc server tự tạo OrderInvoice) thì gọi đẩy sang M-Invoice
+      if (issueInvoice || orderData.invoice) {
+        const invRes = await fetch(`/api/orders/${orderData.id}/invoice`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ buyer: buyerForm }),
+        });
+        const invData = await invRes.json().catch(() => null);
+        invoiceStatus = invData?.status || (invRes.ok ? 'DRAFT' : 'FAILED');
+        invoiceError = invData?.lastError || invData?.error || null;
+      }
+
+      setOrderSuccess({
+        orderId: orderData.id,
+        orderCode: orderData.orderCode,
+        invoiceStatus,
+        invoiceError,
+      });
       setSelectedItems({});
+      setBuyerForm(DEFAULT_BUYER_FORM);
       setProducts((prev) =>
         prev.map((p) => {
           const sold = tickedList.find((i) => i.id === p.id);
@@ -167,7 +206,7 @@ export default function POSPage() {
 
       setTimeout(() => {
         setOrderSuccess(null);
-      }, 4000);
+      }, 6000);
     } catch (err: any) {
       alert(err.message || 'Không thể thanh toán');
     } finally {
@@ -176,48 +215,77 @@ export default function POSPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fdf7f4] flex flex-col font-sans pb-28">
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-28">
       <Navbar onOpenAddSidebar={() => setIsSidebarOpen(true)} />
 
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 space-y-2.5">
         {/* Toast Alert */}
         {orderSuccess && (
-          <div className="p-3 bg-gradient-to-r from-rose-500 to-amber-500 text-white rounded-xl shadow-md flex items-center justify-between animate-pop">
-            <div className="flex items-center gap-2">
+          <div className="p-3 bg-gradient-to-r from-emerald-600 to-teal-500 text-white rounded-xl shadow-md flex items-center justify-between gap-2 animate-pop">
+            <div className="flex items-center gap-2 min-w-0">
               <CheckCircle2 className="w-4.5 h-4.5 text-amber-200 shrink-0" />
-              <span className="font-bold text-xs">Đã lưu: {orderSuccess}</span>
+              <div className="text-xs font-bold truncate">
+                <span>Đã lưu: {orderSuccess.orderCode}</span>
+                {orderSuccess.invoiceStatus === 'ISSUED' && (
+                  <span className="ml-2 px-1.5 py-0.5 bg-emerald-500 text-white rounded text-[10px]">
+                    Đã xuất HĐĐT
+                  </span>
+                )}
+                {orderSuccess.invoiceStatus === 'DRAFT' && (
+                  <span className="ml-2 px-1.5 py-0.5 bg-amber-300 text-slate-950 rounded text-[10px]">
+                    HĐ Chờ ký
+                  </span>
+                )}
+                {orderSuccess.invoiceStatus === 'FAILED' && (
+                  <span className="ml-2 px-1.5 py-0.5 bg-rose-900 text-rose-100 rounded text-[10px]">
+                    Lỗi HĐĐT: {orderSuccess.invoiceError || 'Thử lại ở mục Đơn Hàng'}
+                  </span>
+                )}
+              </div>
             </div>
-            <button
-              onClick={() => setOrderSuccess(null)}
-              className="text-xs font-bold bg-white/20 px-2 py-0.5 rounded"
-            >
-              Đóng
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(orderSuccess.invoiceStatus === 'ISSUED' || orderSuccess.invoiceStatus === 'DRAFT') && (
+                <a
+                  href={`/api/orders/${orderSuccess.orderId}/invoice/pdf`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-black bg-white text-emerald-700 px-2 py-1 rounded flex items-center gap-1"
+                >
+                  <Printer className="w-3 h-3" /> In PDF
+                </a>
+              )}
+              <button
+                onClick={() => setOrderSuccess(null)}
+                className="text-xs font-bold bg-white/20 px-2 py-1 rounded"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         )}
 
         {/* Short Header & Search Row */}
-        <div className="bg-white p-2.5 sm:p-3.5 rounded-xl shadow-xs border border-rose-100 flex items-center justify-between gap-2">
+        <div className="bg-white p-2.5 sm:p-3.5 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between gap-2">
           <h1 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight shrink-0">
             Sản Phẩm
           </h1>
 
           {/* Search Box */}
           <div className="relative flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 text-rose-300 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Tìm kiếm..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-rose-50/50 border border-rose-100 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-300 font-medium"
+              className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-400 font-medium"
             />
           </div>
 
           <button
             onClick={() => setIsSidebarOpen(true)}
-            className="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-lg shadow-xs flex items-center gap-0.5 shrink-0"
+            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-lg shadow-xs flex items-center gap-0.5 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm</span>
@@ -225,7 +293,7 @@ export default function POSPage() {
 
           <button
             onClick={fetchProducts}
-            className="p-1.5 text-rose-400 hover:text-rose-600 bg-rose-50 rounded-lg transition-colors shrink-0"
+            className="p-1.5 text-slate-500 hover:text-emerald-600 bg-slate-100 rounded-lg transition-colors shrink-0"
             title="Tải lại"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -234,12 +302,12 @@ export default function POSPage() {
 
         {/* ULTRA-COMPACT 1-LINE PRODUCT CARDS WITH COMFORTABLE PADDING */}
         {loading ? (
-          <div className="bg-white p-8 rounded-xl border border-rose-100 text-center space-y-1">
-            <RefreshCw className="w-5 h-5 text-rose-400 animate-spin mx-auto" />
+          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center space-y-1">
+            <RefreshCw className="w-5 h-5 text-slate-500 animate-spin mx-auto" />
             <p className="text-xs text-slate-500 font-medium">Đang tải...</p>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="bg-white p-6 rounded-xl border border-rose-100 text-center space-y-2">
+          <div className="bg-white p-6 rounded-xl border border-slate-200 text-center space-y-2">
             <p className="text-xs font-bold text-slate-600">Không thấy sản phẩm</p>
             <button
               onClick={() => setIsSidebarOpen(true)}
@@ -260,15 +328,15 @@ export default function POSPage() {
                   onClick={() => toggleTickProduct(p)}
                   className={`px-3 py-3 sm:py-3.5 rounded-xl border transition-all cursor-pointer select-none flex items-center justify-between gap-2.5 ${
                     isSelected
-                      ? 'bg-gradient-to-r from-rose-50 to-amber-50 border-rose-300 ring-1 ring-rose-300 shadow-xs'
-                      : 'bg-white border-rose-100 hover:border-rose-200'
+                      ? 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-400 ring-1 ring-emerald-400 shadow-xs'
+                      : 'bg-white border-slate-200 hover:border-slate-200'
                   }`}
                 >
                   {/* Single Row: Checkbox + Icon + Name + Price with comfortable padding */}
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="shrink-0">
                       {isSelected ? (
-                        <CheckSquare className="w-4.5 h-4.5 text-rose-500 fill-rose-100" />
+                        <CheckSquare className="w-4.5 h-4.5 text-emerald-600 fill-rose-100" />
                       ) : (
                         <Square className="w-4.5 h-4.5 text-slate-300" />
                       )}
@@ -277,11 +345,11 @@ export default function POSPage() {
                     <ProductIcon name={p.name} className="w-4.5 h-4.5 shrink-0" />
 
                     <div className="min-w-0 flex-1 flex items-baseline gap-2 truncate">
-                      <span className={`font-bold text-xs sm:text-sm truncate ${isSelected ? 'text-rose-950 font-black' : 'text-slate-800'}`}>
+                      <span className={`font-bold text-xs sm:text-sm truncate ${isSelected ? 'text-slate-900 font-black' : 'text-slate-800'}`}>
                         {p.name}
                       </span>
 
-                      <span className="text-xs font-black text-rose-500 shrink-0">
+                      <span className="text-xs font-black text-emerald-600 shrink-0">
                         {p.sellingPrice > 0 ? formatVND(p.sellingPrice) : 'Chưa giá'}
                       </span>
 
@@ -289,10 +357,10 @@ export default function POSPage() {
                         <span
                           className={`text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
                             p.stockQuantity <= 0
-                              ? 'bg-rose-100 text-rose-700 font-extrabold'
+                              ? 'bg-rose-100 text-emerald-700 font-extrabold'
                               : p.stockQuantity <= (p.minStockLevel || 5)
                               ? 'bg-amber-100 text-amber-700'
-                              : 'bg-rose-50 text-slate-500'
+                              : 'bg-slate-100 text-slate-500'
                           }`}
                         >
                           {p.stockQuantity <= 0 ? 'Hết hàng' : `Còn ${p.stockQuantity}`}
@@ -305,11 +373,11 @@ export default function POSPage() {
                   {isSelected && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1 bg-white border border-rose-200 rounded-lg p-1 shrink-0 shadow-2xs"
+                      className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shrink-0 shadow-2xs"
                     >
                       <button
                         onClick={() => updateQuantity(p.id, -1)}
-                        className="p-1 hover:bg-rose-100 rounded text-rose-700 transition-colors"
+                        className="p-1 hover:bg-rose-100 rounded text-emerald-700 transition-colors"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -318,7 +386,7 @@ export default function POSPage() {
                       </span>
                       <button
                         onClick={() => updateQuantity(p.id, 1)}
-                        className="p-1 hover:bg-rose-100 rounded text-rose-700 transition-colors"
+                        className="p-1 hover:bg-rose-100 rounded text-emerald-700 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -332,17 +400,17 @@ export default function POSPage() {
       </main>
 
       {/* Floating Bottom Sticky Summary Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#2d1b22] text-white border-t border-[#422933] shadow-2xl">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#0f172a] text-white border-t border-[#1e293b] shadow-2xl">
         <div className="max-w-5xl mx-auto px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             {/* Short Summary */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-1.5 bg-rose-950 text-amber-300 rounded-lg shrink-0">
+              <div className="p-1.5 bg-slate-800 text-amber-300 rounded-lg shrink-0">
                 <ShoppingBag className="w-4.5 h-4.5" />
               </div>
 
               <div className="min-w-0">
-                <div className="text-[10px] text-rose-200 font-bold truncate">
+                <div className="text-[10px] text-slate-300 font-bold truncate">
                   {totalQuantity} món chọn
                 </div>
                 <div className="text-sm font-black text-white truncate">
@@ -352,11 +420,64 @@ export default function POSPage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              <div className="flex items-center bg-[#1e293b] rounded-lg p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('CASH')}
+                  className={`px-2 py-1 rounded-md flex items-center gap-1 transition-colors ${
+                    paymentMethod === 'CASH' ? 'bg-amber-400 text-slate-950 font-black' : 'text-slate-300'
+                  }`}
+                >
+                  <Banknote className="w-3 h-3" /> TM
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('TRANSFER')}
+                  className={`px-2 py-1 rounded-md flex items-center gap-1 transition-colors ${
+                    paymentMethod === 'TRANSFER' ? 'bg-amber-400 text-slate-950 font-black' : 'text-slate-300'
+                  }`}
+                >
+                  <CreditCard className="w-3 h-3" /> CK
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!issueInvoice) {
+                    setIssueInvoice(true);
+                    setIsInvoiceModalOpen(true);
+                  } else {
+                    setIsInvoiceModalOpen(true);
+                  }
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border transition-colors ${
+                  issueInvoice
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                    : 'bg-[#1e293b] border-transparent text-slate-300 hover:text-white'
+                }`}
+                title="Bật/sửa thông tin xuất hóa đơn điện tử"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{issueInvoice ? (buyerForm.buyerType === 'BUSINESS' ? buyerForm.buyerTaxCode || 'HĐ Công ty' : 'HĐĐT: Bật') : 'HĐĐT'}</span>
+              </button>
+
+              {issueInvoice && (
+                <button
+                  type="button"
+                  onClick={() => setIssueInvoice(false)}
+                  className="px-2 py-1.5 text-[11px] text-slate-400 hover:text-white bg-[#1e293b] rounded-lg font-bold"
+                  title="Tắt xuất HĐĐT"
+                >
+                  Tắt HĐ
+                </button>
+              )}
+
               {totalQuantity > 0 && (
                 <button
                   onClick={clearSelection}
-                  className="px-2.5 py-1.5 text-xs text-rose-200 hover:text-white bg-[#422933] rounded-lg font-bold"
+                  className="px-2.5 py-1.5 text-xs text-slate-300 hover:text-white bg-[#1e293b] rounded-lg font-bold"
                 >
                   Xóa
                 </button>
@@ -365,7 +486,7 @@ export default function POSPage() {
               <button
                 onClick={handleCheckoutOrder}
                 disabled={totalQuantity === 0 || submitting}
-                className="px-4 py-2 bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-xs rounded-lg shadow-sm flex items-center gap-1 active:scale-95 disabled:opacity-50"
+                className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs rounded-lg shadow-sm flex items-center gap-1 active:scale-95 disabled:opacity-50"
               >
                 {submitting ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-950" />
@@ -384,6 +505,18 @@ export default function POSPage() {
         onClose={() => setIsSidebarOpen(false)}
         products={products}
         onProductAdded={fetchProducts}
+      />
+
+      <InvoiceModal
+        isOpen={isInvoiceModalOpen}
+        onClose={() => setIsInvoiceModalOpen(false)}
+        value={buyerForm}
+        onSave={(val) => {
+          setBuyerForm(val);
+          setIssueInvoice(true);
+          setIsInvoiceModalOpen(false);
+        }}
+        submitLabel="Áp dụng cho đơn này"
       />
     </div>
   );

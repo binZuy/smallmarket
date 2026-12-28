@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import ProductSidebar from '@/components/ProductSidebar';
 import ProductIcon from '@/components/ProductIcon';
+import InvoiceModal, { BuyerFormValue, DEFAULT_BUYER_FORM } from '@/components/InvoiceModal';
 import { formatVND } from '@/lib/utils';
 import {
   BarChart3,
@@ -19,9 +20,10 @@ import {
   FileSpreadsheet,
   Search,
   Wallet,
-  ArrowUpRight,
-  ArrowDownRight,
   Sparkles,
+  FileText,
+  Printer,
+  RotateCcw,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { formatVNDateTime } from '@/lib/time';
@@ -34,14 +36,34 @@ interface OrderItem {
   quantity: number;
 }
 
+interface OrderInvoiceInfo {
+  id: string;
+  keyApi: string;
+  status: 'PENDING' | 'DRAFT' | 'ISSUED' | 'FAILED' | 'ADJUSTED' | 'REPLACED';
+  invoiceSeries: string | null;
+  invoiceNumber: string | null;
+  taxAuthorityCode: string | null;
+  buyerType: 'RETAIL' | 'BUSINESS';
+  buyerDisplayName: string | null;
+  buyerLegalName: string | null;
+  buyerTaxCode: string | null;
+  lastError: string | null;
+}
+
 interface Order {
   id: string;
   orderCode: string;
   totalSellingPrice: number;
   totalCostPrice: number;
   profit: number;
+  paymentMethod?: 'CASH' | 'TRANSFER' | 'CASH_AND_TRANSFER';
+  totalBeforeVat?: number;
+  totalOutputVat?: number;
+  totalInputVat?: number;
+  realProfit?: number;
   createdAt: string;
   items: OrderItem[];
+  invoice?: OrderInvoiceInfo | null;
 }
 
 interface DailyRecord {
@@ -74,6 +96,11 @@ interface StatsData {
     totalExpenses: number;
     totalNetProfit: number;
     netMarginPercent: number;
+    totalBeforeVat?: number;
+    totalOutputVat?: number;
+    totalInputVat?: number;
+    netVatPayable?: number;
+    totalRealProfit?: number;
   };
   dailyBreakdown: DailyRecord[];
   productStats: ProductStat[];
@@ -92,6 +119,48 @@ export default function OrdersAndProfitPage() {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
+  const [invoiceBusyId, setInvoiceBusyId] = useState<string | null>(null);
+  const [invoiceTargetOrder, setInvoiceTargetOrder] = useState<Order | null>(null);
+
+  const handleIssueOrRetryInvoice = async (orderId: string, buyer?: BuyerFormValue) => {
+    try {
+      setInvoiceBusyId(orderId);
+      const res = await fetch(`/api/orders/${orderId}/invoice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buyer ? { buyer } : {}),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok && !data?.status) {
+        throw new Error(data?.error || 'Không thể xuất hóa đơn điện tử');
+      }
+      setInvoiceTargetOrder(null);
+      await fetchData();
+      if (data?.status === 'FAILED') {
+        alert(`M-Invoice báo lỗi: ${data.lastError || 'Chưa kết nối được M-Invoice'}`);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi xuất hóa đơn');
+    } finally {
+      setInvoiceBusyId(null);
+    }
+  };
+
+  const handleSyncInvoice = async (orderId: string) => {
+    try {
+      setInvoiceBusyId(orderId);
+      const res = await fetch(`/api/orders/${orderId}/invoice`, { method: 'PATCH' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || 'Không đồng bộ được trạng thái hóa đơn');
+      }
+      await fetchData();
+    } catch (err: any) {
+      alert(err.message || 'Lỗi đồng bộ hóa đơn');
+    } finally {
+      setInvoiceBusyId(null);
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -172,15 +241,15 @@ export default function OrdersAndProfitPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#fdf7f4] flex flex-col font-sans pb-16">
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-16">
       <Navbar onOpenAddSidebar={() => setIsSidebarOpen(true)} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 space-y-3">
         {/* Header Title & Period Filter */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-rose-200/60 pb-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-200/60 pb-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-[#2d1b22] flex items-center gap-2">
-              <BarChart3 className="w-6 h-6 text-rose-500" />
+            <h1 className="text-xl sm:text-2xl font-black text-[#0f172a] flex items-center gap-2">
+              <BarChart3 className="w-6 h-6 text-emerald-600" />
               Báo Cáo Doanh Thu & Lợi Nhuận
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">
@@ -198,16 +267,16 @@ export default function OrdersAndProfitPage() {
             </button>
             <button
               onClick={fetchData}
-              className="p-1.5 bg-white border border-rose-200 rounded-lg text-slate-700 hover:bg-rose-50 transition-all"
+              className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 transition-all"
               title="Làm mới"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-rose-500' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
             </button>
           </div>
         </div>
 
         {/* Period Selector Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-rose-200/60 rounded-xl shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-slate-200/60 rounded-xl shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wide">
             Kỳ Báo Cáo:
           </span>
@@ -225,8 +294,8 @@ export default function OrdersAndProfitPage() {
               onClick={() => setPeriod(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                 period === tab.id
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-rose-50'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               {tab.label}
@@ -236,20 +305,20 @@ export default function OrdersAndProfitPage() {
 
         {/* Custom date range inputs if selected */}
         {period === 'custom' && (
-          <div className="flex items-center gap-2 p-2.5 bg-rose-50/50 rounded-xl border border-rose-200 text-xs font-medium">
+          <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-medium">
             <span>Từ ngày:</span>
             <input
               type="date"
               value={customFrom}
               onChange={(e) => setCustomFrom(e.target.value)}
-              className="px-2 py-1 bg-white border border-rose-200 rounded-lg"
+              className="px-2 py-1 bg-white border border-slate-200 rounded-lg"
             />
             <span>Đến ngày:</span>
             <input
               type="date"
               value={customTo}
               onChange={(e) => setCustomTo(e.target.value)}
-              className="px-2 py-1 bg-white border border-rose-200 rounded-lg"
+              className="px-2 py-1 bg-white border border-slate-200 rounded-lg"
             />
           </div>
         )}
@@ -258,14 +327,14 @@ export default function OrdersAndProfitPage() {
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
             {/* 1. Revenue */}
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Doanh Thu</span>
-                <span className="p-1 bg-rose-50 text-rose-600 rounded-md">
+                <span className="p-1 bg-slate-100 text-emerald-600 rounded-md">
                   <DollarSign className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <div className="mt-1 text-base sm:text-lg font-black text-[#2d1b22]">
+              <div className="mt-1 text-base sm:text-lg font-black text-[#0f172a]">
                 {formatVND(stats.summary.totalRevenue)}
               </div>
               <div className="text-[11px] text-slate-400 font-medium mt-0.5">
@@ -274,7 +343,7 @@ export default function OrdersAndProfitPage() {
             </div>
 
             {/* 2. COGS */}
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Tiền Vốn (COGS)</span>
                 <span className="p-1 bg-amber-50 text-amber-600 rounded-md">
@@ -290,7 +359,7 @@ export default function OrdersAndProfitPage() {
             </div>
 
             {/* 3. Gross Profit */}
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Lợi Nhuận Gộp</span>
                 <span className="p-1 bg-emerald-50 text-emerald-600 rounded-md">
@@ -306,14 +375,14 @@ export default function OrdersAndProfitPage() {
             </div>
 
             {/* 4. Operating Expenses */}
-            <div className="bg-white p-3 rounded-xl border border-rose-100 shadow-xs">
+            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">Chi Phí Cửa Hàng</span>
-                <span className="p-1 bg-rose-50 text-rose-600 rounded-md">
+                <span className="p-1 bg-slate-100 text-emerald-600 rounded-md">
                   <Wallet className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <div className="mt-1 text-base sm:text-lg font-black text-rose-600">
+              <div className="mt-1 text-base sm:text-lg font-black text-emerald-600">
                 {formatVND(stats.summary.totalExpenses)}
               </div>
               <div className="text-[11px] text-slate-400 font-medium mt-0.5">
@@ -322,9 +391,9 @@ export default function OrdersAndProfitPage() {
             </div>
 
             {/* 5. Net Profit */}
-            <div className="col-span-2 md:col-span-1 bg-gradient-to-br from-[#2d1b22] to-[#462330] p-3 rounded-xl shadow-xs text-white">
+            <div className="col-span-2 md:col-span-1 bg-gradient-to-br from-[#0f172a] to-[#1e293b] p-3 rounded-xl shadow-xs text-white">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-rose-200">Lợi Nhuận Ròng</span>
+                <span className="text-xs font-semibold text-slate-300">Lợi Nhuận Ròng</span>
                 <span className="p-1 bg-amber-400/20 text-amber-300 rounded-md">
                   <Sparkles className="w-3.5 h-3.5" />
                 </span>
@@ -332,21 +401,66 @@ export default function OrdersAndProfitPage() {
               <div className="mt-1 text-base sm:text-lg font-black text-amber-300">
                 {formatVND(stats.summary.totalNetProfit)}
               </div>
-              <div className="text-[11px] text-rose-200 font-bold mt-0.5">
+              <div className="text-[11px] text-slate-300 font-bold mt-0.5">
                 Biên ròng: {stats.summary.netMarginPercent}%
+              </div>
+            </div>
+
+            {/* Tax & VAT Deduction Summary for Director */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs space-y-2.5 md:col-span-2">
+              <h3 className="font-black text-sm text-[#0f172a] flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-emerald-600" />
+                  Tóm Tắt Thuế GTGT (Phương Pháp Khấu Trừ) & Lãi Thực Sau VAT
+                </span>
+                <span className="text-[11px] font-bold text-slate-400">Ký hiệu HĐ: 1C27TMP</span>
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-slate-50/70 border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-semibold">Doanh thu chưa VAT</div>
+                  <div className="text-sm font-black text-slate-900 mt-0.5">
+                    {formatVND(stats.summary.totalBeforeVat ?? stats.summary.totalRevenue)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50/70 border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-semibold">VAT đầu ra (Thu hộ)</div>
+                  <div className="text-sm font-black text-emerald-600 mt-0.5">
+                    {formatVND(stats.summary.totalOutputVat ?? 0)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-100">
+                  <div className="text-[11px] text-slate-500 font-semibold">VAT đầu vào khấu trừ</div>
+                  <div className="text-sm font-black text-emerald-700 mt-0.5">
+                    -{formatVND(stats.summary.totalInputVat ?? 0)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-50/60 border border-amber-200">
+                  <div className="text-[11px] text-amber-900 font-semibold">
+                    {(stats.summary.netVatPayable ?? 0) >= 0 ? 'VAT dự kiến phải nộp' : 'VAT dư chuyển kỳ sau'}
+                  </div>
+                  <div className="text-sm font-black text-amber-800 mt-0.5">
+                    {formatVND(Math.abs(stats.summary.netVatPayable ?? 0))}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[#0f172a] text-white col-span-2 md:col-span-1">
+                  <div className="text-[11px] text-slate-300 font-semibold">Lãi gộp thực sau VAT</div>
+                  <div className="text-sm font-black text-amber-300 mt-0.5">
+                    {formatVND(stats.summary.totalRealProfit ?? stats.summary.totalGrossProfit)}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         )}
 
         {/* View Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-white border border-rose-200/60 rounded-xl overflow-x-auto shadow-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-white border border-slate-200/60 rounded-xl overflow-x-auto shadow-xs">
           <button
             onClick={() => setActiveTab('profit')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'profit'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
@@ -357,8 +471,8 @@ export default function OrdersAndProfitPage() {
             onClick={() => setActiveTab('daily')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'daily'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Calendar className="w-3.5 h-3.5" />
@@ -369,8 +483,8 @@ export default function OrdersAndProfitPage() {
             onClick={() => setActiveTab('products')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'products'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <PieChart className="w-3.5 h-3.5" />
@@ -381,8 +495,8 @@ export default function OrdersAndProfitPage() {
             onClick={() => setActiveTab('orders')}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               activeTab === 'orders'
-                ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Receipt className="w-3.5 h-3.5" />
@@ -394,21 +508,21 @@ export default function OrdersAndProfitPage() {
         {activeTab === 'profit' && stats && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Profit Calculation Breakdown */}
-            <div className="bg-white p-4 rounded-xl border border-rose-200/60 shadow-xs space-y-3">
-              <h3 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5 border-b border-rose-100 pb-2">
-                <TrendingUp className="w-4 h-4 text-rose-500" />
+            <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs space-y-3">
+              <h3 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5 border-b border-slate-200 pb-2">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
                 Cơ Cấu Doanh Thu & Lợi Nhuận
               </h3>
 
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-rose-100">
+                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-slate-200">
                   <span className="font-bold text-slate-600">(+) Doanh Thu Bán Hàng</span>
                   <span className="font-black text-slate-900 text-sm">
                     {formatVND(stats.summary.totalRevenue)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-rose-100 text-amber-700">
+                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-slate-200 text-amber-700">
                   <span className="font-bold">(-) Giá Vốn Hàng Bán (COGS)</span>
                   <span className="font-black text-sm">
                     -{formatVND(stats.summary.totalCost)}
@@ -422,14 +536,14 @@ export default function OrdersAndProfitPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-rose-100 text-rose-600">
+                <div className="flex items-center justify-between py-1.5 border-b border-dashed border-slate-200 text-emerald-600">
                   <span className="font-bold">(-) Chi Phí Cửa Hàng & Vận Hành</span>
                   <span className="font-black text-sm">
                     -{formatVND(stats.summary.totalExpenses)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between py-2 bg-[#2d1b22] text-white px-3 rounded-xl font-bold">
+                <div className="flex items-center justify-between py-2 bg-[#0f172a] text-white px-3 rounded-xl font-bold">
                   <span>(=) LỢI NHUẬN RÒNG (Net Profit)</span>
                   <span className="font-black text-amber-300 text-base">
                     {formatVND(stats.summary.totalNetProfit)}
@@ -483,15 +597,15 @@ export default function OrdersAndProfitPage() {
             </div>
 
             {/* Top Profit Products mini list */}
-            <div className="bg-white p-4 rounded-xl border border-rose-200/60 shadow-xs space-y-3">
-              <h3 className="font-black text-sm text-[#2d1b22] flex items-center justify-between border-b border-rose-100 pb-2">
+            <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs space-y-3">
+              <h3 className="font-black text-sm text-[#0f172a] flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-amber-500" />
                   Top Mặt Hàng Sinh Lời Nhất
                 </span>
                 <button
                   onClick={() => setActiveTab('products')}
-                  className="text-xs font-bold text-rose-600 hover:underline"
+                  className="text-xs font-bold text-emerald-600 hover:underline"
                 >
                   Xem tất cả
                 </button>
@@ -501,14 +615,14 @@ export default function OrdersAndProfitPage() {
                 {stats.productStats.slice(0, 5).map((p, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between p-2 rounded-lg bg-rose-50/40 hover:bg-rose-50 transition-colors text-xs"
+                    className="flex items-center justify-between p-2 rounded-lg bg-slate-50/70 hover:bg-slate-100 transition-colors text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-rose-200 text-rose-800 font-black text-[11px] flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-rose-200 text-emerald-800 font-black text-[11px] flex items-center justify-center">
                         {idx + 1}
                       </span>
                       <div>
-                        <div className="font-bold text-[#2d1b22]">{p.productName}</div>
+                        <div className="font-bold text-[#0f172a]">{p.productName}</div>
                         <div className="text-[10px] text-slate-400">
                           Đã bán: {p.totalQuantitySold} cái · Doanh thu: {formatVND(p.totalRevenue)}
                         </div>
@@ -529,15 +643,60 @@ export default function OrdersAndProfitPage() {
                 )}
               </div>
             </div>
+
+            {/* Tax & VAT Deduction Summary for Director */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs space-y-2.5 md:col-span-2">
+              <h3 className="font-black text-sm text-[#0f172a] flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-emerald-600" />
+                  Tóm Tắt Thuế GTGT (Phương Pháp Khấu Trừ) & Lãi Thực Sau VAT
+                </span>
+                <span className="text-[11px] font-bold text-slate-400">Ký hiệu HĐ: 1C27TMP</span>
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-slate-50/70 border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-semibold">Doanh thu chưa VAT</div>
+                  <div className="text-sm font-black text-slate-900 mt-0.5">
+                    {formatVND(stats.summary.totalBeforeVat ?? stats.summary.totalRevenue)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-50/70 border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-semibold">VAT đầu ra (Thu hộ)</div>
+                  <div className="text-sm font-black text-emerald-600 mt-0.5">
+                    {formatVND(stats.summary.totalOutputVat ?? 0)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-100">
+                  <div className="text-[11px] text-slate-500 font-semibold">VAT đầu vào khấu trừ</div>
+                  <div className="text-sm font-black text-emerald-700 mt-0.5">
+                    -{formatVND(stats.summary.totalInputVat ?? 0)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-50/60 border border-amber-200">
+                  <div className="text-[11px] text-amber-900 font-semibold">
+                    {(stats.summary.netVatPayable ?? 0) >= 0 ? 'VAT dự kiến phải nộp' : 'VAT dư chuyển kỳ sau'}
+                  </div>
+                  <div className="text-sm font-black text-amber-800 mt-0.5">
+                    {formatVND(Math.abs(stats.summary.netVatPayable ?? 0))}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[#0f172a] text-white col-span-2 md:col-span-1">
+                  <div className="text-[11px] text-slate-300 font-semibold">Lãi gộp thực sau VAT</div>
+                  <div className="text-sm font-black text-amber-300 mt-0.5">
+                    {formatVND(stats.summary.totalRealProfit ?? stats.summary.totalGrossProfit)}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
         {/* TAB: THEO TỪNG NGÀY (DAILY BREAKDOWN) */}
         {activeTab === 'daily' && stats && (
-          <div className="bg-white rounded-xl border border-rose-200/60 shadow-xs overflow-hidden">
-            <div className="p-3 border-b border-rose-100 flex items-center justify-between">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-rose-500" />
+          <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden">
+            <div className="p-3 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-emerald-600" />
                 Bảng Kê Doanh Thu & Lợi Nhuận Từng Ngày
               </h2>
               <span className="text-xs font-bold text-slate-400">
@@ -547,7 +706,7 @@ export default function OrdersAndProfitPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-rose-50/60 text-slate-700 font-black border-b border-rose-100 uppercase tracking-wider text-[11px]">
+                <thead className="bg-slate-100 text-slate-700 font-black border-b border-slate-200 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3">Ngày</th>
                     <th className="py-2.5 px-3 text-center">Số Đơn</th>
@@ -560,8 +719,8 @@ export default function OrdersAndProfitPage() {
                 </thead>
                 <tbody className="divide-y divide-rose-100/70 font-medium">
                   {stats.dailyBreakdown.map((d) => (
-                    <tr key={d.date} className="hover:bg-rose-50/40 transition-colors">
-                      <td className="py-2.5 px-3 font-bold text-[#2d1b22]">
+                    <tr key={d.date} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-2.5 px-3 font-bold text-[#0f172a]">
                         {d.date}
                       </td>
                       <td className="py-2.5 px-3 text-center font-bold text-slate-700">
@@ -576,7 +735,7 @@ export default function OrdersAndProfitPage() {
                       <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
                         {formatVND(d.grossProfit)}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-rose-600 font-semibold">
+                      <td className="py-2.5 px-3 text-right text-emerald-600 font-semibold">
                         {formatVND(d.expenses)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
@@ -584,7 +743,7 @@ export default function OrdersAndProfitPage() {
                           className={`font-black px-2 py-0.5 rounded-md ${
                             d.netProfit >= 0
                               ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-rose-100 text-rose-800'
+                              : 'bg-rose-100 text-emerald-800'
                           }`}
                         >
                           {d.netProfit >= 0 ? '+' : ''}
@@ -608,10 +767,10 @@ export default function OrdersAndProfitPage() {
 
         {/* TAB: SẢN PHẨM SINH LỜI (PRODUCT RANKING) */}
         {activeTab === 'products' && stats && (
-          <div className="bg-white rounded-xl border border-rose-200/60 shadow-xs overflow-hidden">
-            <div className="p-3 border-b border-rose-100 flex items-center justify-between">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <PieChart className="w-4 h-4 text-rose-500" />
+          <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden">
+            <div className="p-3 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <PieChart className="w-4 h-4 text-emerald-600" />
                 Xếp Hạng Sản Phẩm Đem Lại Lợi Nhuận
               </h2>
               <span className="text-xs font-bold text-slate-400">
@@ -621,7 +780,7 @@ export default function OrdersAndProfitPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-rose-50/60 text-slate-700 font-black border-b border-rose-100 uppercase tracking-wider text-[11px]">
+                <thead className="bg-slate-100 text-slate-700 font-black border-b border-slate-200 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-2.5 px-3 text-center">Top</th>
                     <th className="py-2.5 px-3">Tên Mặt Hàng</th>
@@ -636,7 +795,7 @@ export default function OrdersAndProfitPage() {
                   {stats.productStats.map((p, idx) => {
                     const margin = p.totalRevenue > 0 ? (p.totalProfit / p.totalRevenue) * 100 : 0;
                     return (
-                      <tr key={idx} className="hover:bg-rose-50/40 transition-colors">
+                      <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-2.5 px-3 text-center font-black">
                           <span
                             className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] ${
@@ -646,13 +805,13 @@ export default function OrdersAndProfitPage() {
                                 ? 'bg-slate-300 text-slate-800'
                                 : idx === 2
                                 ? 'bg-amber-200 text-amber-900'
-                                : 'bg-rose-50 text-rose-700'
+                                : 'bg-slate-100 text-emerald-700'
                             }`}
                           >
                             {idx + 1}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-[#2d1b22]">
+                        <td className="py-2.5 px-3 font-bold text-[#0f172a]">
                           {p.productName}
                         </td>
                         <td className="py-2.5 px-3 text-center font-bold text-slate-700">
@@ -690,10 +849,10 @@ export default function OrdersAndProfitPage() {
 
         {/* TAB: ĐƠN HÀNG GẦN ĐÂY (ORDER LIST) */}
         {activeTab === 'orders' && (
-          <div className="bg-white rounded-xl border border-rose-200/60 shadow-xs overflow-hidden">
-            <div className="p-3 border-b border-rose-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-              <h2 className="font-black text-sm text-[#2d1b22] flex items-center gap-1.5">
-                <Receipt className="w-4 h-4 text-rose-500" />
+          <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden">
+            <div className="p-3 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <h2 className="font-black text-sm text-[#0f172a] flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-emerald-600" />
                 Danh Sách Hoá Đơn Bán Lẻ
               </h2>
 
@@ -704,7 +863,7 @@ export default function OrdersAndProfitPage() {
                   placeholder="Tìm theo mã đơn hoặc món..."
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-rose-50/40 border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                 />
               </div>
             </div>
@@ -713,28 +872,51 @@ export default function OrdersAndProfitPage() {
               {filteredOrders.map((order) => {
                 const isExpanded = expandedOrderId === order.id;
                 return (
-                  <div key={order.id} className="p-3 hover:bg-rose-50/30 transition-colors">
+                  <div key={order.id} className="p-3 hover:bg-slate-50/50 transition-colors">
                     <div
                       onClick={() => toggleExpandOrder(order.id)}
                       className="flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
+                        <span className="p-1.5 bg-slate-100 text-emerald-600 rounded-lg">
                           <Receipt className="w-4 h-4" />
                         </span>
                         <div>
-                          <div className="font-mono font-black text-xs text-[#2d1b22]">
-                            {order.orderCode}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-black text-xs text-[#0f172a]">
+                              {order.orderCode}
+                            </span>
+                            {order.invoice?.status === 'ISSUED' && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                                HĐ #{order.invoice.invoiceNumber || 'Đã phát hành'}
+                              </span>
+                            )}
+                            {order.invoice?.status === 'DRAFT' && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">
+                                HĐ Chờ ký ({order.invoice.invoiceSeries})
+                              </span>
+                            )}
+                            {order.invoice?.status === 'FAILED' && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-emerald-700 text-[10px] font-black">
+                                Lỗi HĐĐT
+                              </span>
+                            )}
+                            {!order.invoice && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">
+                                Chưa xuất HĐ
+                              </span>
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 font-medium">
                             {formatVNDateTime(order.createdAt)} · {order.items.length} món
+                            {order.totalOutputVat ? ` · VAT ${formatVND(order.totalOutputVat)}` : ''}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <div className="text-xs font-black text-[#2d1b22]">
+                          <div className="text-xs font-black text-[#0f172a]">
                             {formatVND(order.totalSellingPrice)}
                           </div>
                           <div className="text-[10px] text-emerald-600 font-bold">
@@ -750,18 +932,65 @@ export default function OrdersAndProfitPage() {
                     </div>
 
                     {isExpanded && (
-                      <div className="mt-2.5 pt-2.5 border-t border-rose-100 pl-8 space-y-1.5">
-                        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                          Chi Tiết Mặt Hàng:
+                      <div className="mt-2.5 pt-2.5 border-t border-slate-200 pl-8 space-y-1.5">
+                        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide flex items-center justify-between flex-wrap gap-2">
+                          <span>Chi Tiết Mặt Hàng:</span>
+                          <div className="flex items-center gap-1.5 normal-case">
+                            {!order.invoice && (
+                              <button
+                                type="button"
+                                onClick={() => setInvoiceTargetOrder(order)}
+                                disabled={invoiceBusyId === order.id}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-black flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <FileText className="w-3 h-3" /> Xuất HĐĐT
+                              </button>
+                            )}
+                            {order.invoice?.status === 'FAILED' && (
+                              <button
+                                type="button"
+                                onClick={() => handleIssueOrRetryInvoice(order.id)}
+                                disabled={invoiceBusyId === order.id}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Thử lại HĐĐT
+                              </button>
+                            )}
+                            {order.invoice?.status === 'DRAFT' && (
+                              <button
+                                type="button"
+                                onClick={() => handleSyncInvoice(order.id)}
+                                disabled={invoiceBusyId === order.id}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-black flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${invoiceBusyId === order.id ? 'animate-spin' : ''}`} /> Đồng bộ trạng thái
+                              </button>
+                            )}
+                            {(order.invoice?.status === 'ISSUED' || order.invoice?.status === 'DRAFT') && (
+                              <a
+                                href={`/api/orders/${order.id}/invoice/pdf`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1"
+                              >
+                                <Printer className="w-3 h-3" /> Xem / In PDF
+                              </a>
+                            )}
+                          </div>
                         </div>
+                        {order.invoice?.lastError && (
+                          <div className="p-2 bg-slate-100 border border-slate-200 rounded-lg text-[11px] text-emerald-700 font-semibold">
+                            Lỗi M-Invoice: {order.invoice.lastError}
+                          </div>
+                        )}
                         <div className="space-y-1">
                           {order.items.map((item) => (
                             <div
                               key={item.id}
-                              className="flex items-center justify-between text-xs py-1 px-2 bg-rose-50/50 rounded-lg"
+                              className="flex items-center justify-between text-xs py-1 px-2 bg-slate-50 rounded-lg"
                             >
                               <span className="font-medium text-slate-800">
-                                {item.productName} <span className="font-bold text-rose-600">x{item.quantity}</span>
+                                {item.productName} <span className="font-bold text-emerald-600">x{item.quantity}</span>
                               </span>
                               <div className="flex items-center gap-3 text-[11px]">
                                 <span className="text-slate-400">
@@ -793,6 +1022,19 @@ export default function OrdersAndProfitPage() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onProductAdded={fetchData}
+      />
+
+      <InvoiceModal
+        isOpen={!!invoiceTargetOrder}
+        onClose={() => setInvoiceTargetOrder(null)}
+        value={DEFAULT_BUYER_FORM}
+        loading={invoiceBusyId === invoiceTargetOrder?.id}
+        submitLabel="Phát hành HĐĐT"
+        onSave={(buyer) => {
+          if (invoiceTargetOrder) {
+            handleIssueOrRetryInvoice(invoiceTargetOrder.id, buyer);
+          }
+        }}
       />
     </div>
   );

@@ -543,7 +543,7 @@ export default function ShiftSchedulePage() {
 
             <button
               onClick={openAddEmployeeModal}
-              className="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 whitespace-nowrap"
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 whitespace-nowrap"
             >
               <UserPlus className="w-4 h-4" />
               <span>Thêm NV</span>
@@ -664,7 +664,7 @@ export default function ShiftSchedulePage() {
                               key={s.id}
                               className={`p-2 rounded-xl border text-xs relative group transition-all ${
                                 s.status === 'ABSENT'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-800 line-through'
+                                  ? 'bg-slate-100 border-slate-200 text-emerald-800 line-through'
                                   : s.status === 'COMPLETED'
                                   ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-semibold'
                                   : 'bg-amber-50/80 border-amber-200 text-slate-900 font-medium'
@@ -734,7 +734,7 @@ export default function ShiftSchedulePage() {
                                 >
                                   {s.status === 'SCHEDULED' && <span className="text-amber-700">Dự kiến</span>}
                                   {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
-                                  {s.status === 'ABSENT' && <span className="text-rose-600">Xin nghỉ</span>}
+                                  {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
                                 </button>
                               </div>
 
@@ -771,7 +771,7 @@ export default function ShiftSchedulePage() {
                               key={s.id}
                               className={`p-2 rounded-xl border text-xs relative group transition-all ${
                                 s.status === 'ABSENT'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-800 line-through'
+                                  ? 'bg-slate-100 border-slate-200 text-emerald-800 line-through'
                                   : s.status === 'COMPLETED'
                                   ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-semibold'
                                   : 'bg-blue-50/80 border-blue-200 text-slate-900 font-medium'
@@ -839,7 +839,7 @@ export default function ShiftSchedulePage() {
                                 >
                                   {s.status === 'SCHEDULED' && <span className="text-blue-700">Dự kiến</span>}
                                   {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
-                                  {s.status === 'ABSENT' && <span className="text-rose-600">Xin nghỉ</span>}
+                                  {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
                                 </button>
                               </div>
 
@@ -1074,7 +1074,7 @@ export default function ShiftSchedulePage() {
                       </button>
                       <button
                         onClick={() => handleDeleteEmployee(emp.id)}
-                        className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg font-bold text-xs flex items-center gap-1 transition-colors"
+                        className="p-2 text-emerald-600 hover:bg-slate-100 rounded-lg font-bold text-xs flex items-center gap-1 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                         <span>Xóa</span>
@@ -1367,7 +1367,7 @@ export default function ShiftSchedulePage() {
                   <button
                     type="button"
                     onClick={() => handleDeleteShift(editingShift.id)}
-                    className="px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl font-bold text-xs"
+                    className="px-3 py-2 text-emerald-600 hover:bg-slate-100 rounded-xl font-bold text-xs"
                   >
                     Xóa Ca
                   </button>
