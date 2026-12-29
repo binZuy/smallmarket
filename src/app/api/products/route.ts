@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { normalizeVatRate } from '@/lib/minvoice/tax';
+import { getRequestRole } from '@/lib/auth';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   try {
+    const role = await getRequestRole(request);
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('q') || '';
 
@@ -24,6 +26,11 @@ export async function GET(request: Request) {
       ],
     });
 
+    if (role !== 'admin') {
+      const sanitized = products.map(({ costPrice: _c, hasInputInvoice: _h, costIncludesVat: _cv, ...rest }) => rest);
+      return NextResponse.json(sanitized);
+    }
+
     return NextResponse.json(products);
   } catch (error: any) {
     console.error('Error fetching products:', error);
@@ -36,6 +43,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    if ((await getRequestRole(request)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được thêm sản phẩm' }, { status: 403 });
+    }
     const body = await request.json();
     const {
       name,

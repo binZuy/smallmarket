@@ -59,7 +59,7 @@ export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
               }`}
             >
               <Boxes className="w-3.5 h-3.5" />
-              <span>Xuất Nhập</span>
+              <span>{isStaff ? 'Tồn Kho' : 'Xuất Nhập'}</span>
             </Link>
 
             <Link
@@ -71,7 +71,7 @@ export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>Doanh Thu</span>
+              <span>{isStaff ? 'Đơn Hàng' : 'Doanh Thu'}</span>
             </Link>
 
             <Link
@@ -100,7 +100,7 @@ export default function Navbar({ onOpenAddSidebar }: NavbarProps) {
               </Link>
             )}
 
-            {onOpenAddSidebar && (
+            {!isStaff && onOpenAddSidebar && (
               <button
                 onClick={onOpenAddSidebar}
                 className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black rounded-lg text-xs transition-all active:scale-95 whitespace-nowrap"

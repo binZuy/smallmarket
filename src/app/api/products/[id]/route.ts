@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { normalizeVatRate } from '@/lib/minvoice/tax';
+import { getRequestRole } from '@/lib/auth';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
@@ -10,6 +11,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if ((await getRequestRole(request)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được sửa sản phẩm' }, { status: 403 });
+    }
     const { id } = await params;
     const body = await request.json();
     const {
@@ -86,6 +90,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if ((await getRequestRole(request)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được xóa sản phẩm' }, { status: 403 });
+    }
     const { id } = await params;
     await prisma.product.delete({
       where: { id },

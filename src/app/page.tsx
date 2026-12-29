@@ -53,6 +53,7 @@ export default function POSPage() {
   const [issueInvoice, setIssueInvoice] = useState(false);
   const [buyerForm, setBuyerForm] = useState<BuyerFormValue>(DEFAULT_BUYER_FORM);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+  const [isStaff, setIsStaff] = useState(false);
 
   // Fetch products from database
   const fetchProducts = async () => {
@@ -71,6 +72,7 @@ export default function POSPage() {
   };
 
   useEffect(() => {
+    setIsStaff(document.cookie.includes('sm_role=staff'));
     fetchProducts();
   }, []);
 
@@ -216,7 +218,7 @@ export default function POSPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-28">
-      <Navbar onOpenAddSidebar={() => setIsSidebarOpen(true)} />
+      <Navbar onOpenAddSidebar={isStaff ? undefined : () => setIsSidebarOpen(true)} />
 
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 space-y-2.5">
@@ -283,13 +285,15 @@ export default function POSPage() {
             />
           </div>
 
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-lg shadow-xs flex items-center gap-0.5 shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm</span>
-          </button>
+          {!isStaff && (
+            <button
+              onClick={() => setIsSidebarOpen(true)}
+              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-lg shadow-xs flex items-center gap-0.5 shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm</span>
+            </button>
+          )}
 
           <button
             onClick={fetchProducts}

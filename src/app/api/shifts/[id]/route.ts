@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getRequestRole } from '@/lib/auth';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    if ((await getRequestRole(req)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được sửa ca làm việc' }, { status: 403 });
+    }
     const { id } = await params;
     const body = await req.json();
     const { shiftType, startTime, endTime, actualHours, hourlyRate, status, notes, employeeId, date } = body;
@@ -34,6 +38,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    if ((await getRequestRole(req)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được xóa ca làm việc' }, { status: 403 });
+    }
     const { id } = await params;
     await prisma.shiftAssignment.delete({
       where: { id },

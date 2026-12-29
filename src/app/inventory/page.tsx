@@ -68,6 +68,7 @@ interface InventoryTx {
 
 export default function InventoryPage() {
   const [activeTab, setActiveTab] = useState<'stock' | 'import' | 'export' | 'history'>('stock');
+  const [isStaff, setIsStaff] = useState(false);
   const [products, setProducts] = useState<ProductInventory[]>([]);
   const [summary, setSummary] = useState<InventorySummary | null>(null);
   const [history, setHistory] = useState<InventoryTx[]>([]);
@@ -145,6 +146,7 @@ export default function InventoryPage() {
   };
 
   useEffect(() => {
+    setIsStaff(document.cookie.includes('sm_role=staff'));
     fetchInventory();
   }, []);
 
@@ -385,21 +387,25 @@ export default function InventoryPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-[#0f172a] flex items-center gap-2">
               <Boxes className="w-6 h-6 text-emerald-600" />
-              Bảng Kê Hàng Hóa, Giá Nhập & Giá Bán
+              {isStaff ? 'Tra Cứu Tồn Kho & Giá Bán' : 'Bảng Kê Hàng Hóa, Giá Nhập & Giá Bán'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">
-              Kiểm soát chi tiết đơn giá nhập, đơn giá bán, chênh lệch lợi nhuận và số lượng tồn kho từng mặt hàng.
+              {isStaff
+                ? 'Theo dõi số lượng tồn kho thực tế, cảnh báo sắp hết hàng và đơn giá bán ra.'
+                : 'Kiểm soát chi tiết đơn giá nhập, đơn giá bán, chênh lệch lợi nhuận và số lượng tồn kho từng mặt hàng.'}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Xuất Excel Đầy Đủ</span>
-            </button>
+            {!isStaff && (
+              <button
+                onClick={handleExportExcel}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Xuất Excel Đầy Đủ</span>
+              </button>
+            )}
             <button
               onClick={fetchInventory}
               className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 transition-all"
@@ -428,35 +434,39 @@ export default function InventoryPage() {
               </div>
             </div>
 
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">Tổng Tiền Vốn Tồn</span>
-                <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
-                  <DollarSign className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="mt-1 text-lg sm:text-xl font-black text-amber-700">
-                {formatVND(summary.totalCostValue)}
-              </div>
-              <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Vốn đầu tư đang nằm trong kho
-              </div>
-            </div>
+            {!isStaff && (
+              <>
+                <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">Tổng Tiền Vốn Tồn</span>
+                    <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
+                      <DollarSign className="w-4 h-4" />
+                    </span>
+                  </div>
+                  <div className="mt-1 text-lg sm:text-xl font-black text-amber-700">
+                    {formatVND(summary.totalCostValue)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Vốn đầu tư đang nằm trong kho
+                  </div>
+                </div>
 
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">Tổng Doanh Thu Dự Kiến</span>
-                <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
-                  <TrendingUp className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="mt-1 text-lg sm:text-xl font-black text-emerald-700">
-                {formatVND(summary.totalSellingValue)}
-              </div>
-              <div className="text-[11px] text-emerald-600 font-bold mt-0.5">
-                Lãi dự kiến khi bán hết: +{formatVND(summary.potentialProfit)}
-              </div>
-            </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">Tổng Doanh Thu Dự Kiến</span>
+                    <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                      <TrendingUp className="w-4 h-4" />
+                    </span>
+                  </div>
+                  <div className="mt-1 text-lg sm:text-xl font-black text-emerald-700">
+                    {formatVND(summary.totalSellingValue)}
+                  </div>
+                  <div className="text-[11px] text-emerald-600 font-bold mt-0.5">
+                    Lãi dự kiến khi bán hết: +{formatVND(summary.potentialProfit)}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
               <div className="flex items-center justify-between">
@@ -492,29 +502,33 @@ export default function InventoryPage() {
             <span>Bảng Giá & Tồn Kho ({products.length} món)</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('import')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
-              activeTab === 'import'
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ArrowDownToLine className="w-3.5 h-3.5" />
-            <span>Tạo Phiếu Nhập Hàng</span>
-          </button>
+          {!isStaff && (
+            <>
+              <button
+                onClick={() => setActiveTab('import')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+                  activeTab === 'import'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5" />
+                <span>Tạo Phiếu Nhập Hàng</span>
+              </button>
 
-          <button
-            onClick={() => setActiveTab('export')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
-              activeTab === 'export'
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <ArrowUpFromLine className="w-3.5 h-3.5" />
-            <span>Xuất Kho / Xuất Pha Chế</span>
-          </button>
+              <button
+                onClick={() => setActiveTab('export')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+                  activeTab === 'export'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <ArrowUpFromLine className="w-3.5 h-3.5" />
+                <span>Xuất Kho / Xuất Pha Chế</span>
+              </button>
+            </>
+          )}
 
           <button
             onClick={() => setActiveTab('history')}
@@ -632,20 +646,26 @@ export default function InventoryPage() {
                     <th className="py-2.5 px-2.5 whitespace-nowrap">Danh Mục</th>
                     <th className="py-2.5 px-2 text-center whitespace-nowrap">ĐVT</th>
                     <th className="py-2.5 px-3 text-center whitespace-nowrap">Số Lượng Tồn</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap bg-amber-50/70 border-x border-amber-100">
-                      Đơn Giá Nhập (Vốn/ĐVT)
-                    </th>
+                    {!isStaff && (
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap bg-amber-50/70 border-x border-amber-100">
+                        Đơn Giá Nhập (Vốn/ĐVT)
+                      </th>
+                    )}
                     <th className="py-2.5 px-3 text-right whitespace-nowrap bg-slate-100/70 border-r border-slate-200">
                       Đơn Giá Bán (Bán/ĐVT)
                     </th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap bg-emerald-50/70 border-r border-emerald-100">
-                      Lãi / 1 ĐVT
-                    </th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng Vốn Tồn</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng Tiền Bán Dự Kiến</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap text-emerald-800">Lãi Tồn Dự Kiến</th>
+                    {!isStaff && (
+                      <>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap bg-emerald-50/70 border-r border-emerald-100">
+                          Lãi / 1 ĐVT
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng Vốn Tồn</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng Tiền Bán Dự Kiến</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap text-emerald-800">Lãi Tồn Dự Kiến</th>
+                      </>
+                    )}
                     <th className="py-2.5 px-2 text-center whitespace-nowrap">Trạng Thái</th>
-                    <th className="py-2.5 px-2 text-center whitespace-nowrap">Sửa</th>
+                    {!isStaff && <th className="py-2.5 px-2 text-center whitespace-nowrap">Sửa</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rose-100/70 font-medium text-slate-800">
@@ -711,10 +731,12 @@ export default function InventoryPage() {
                         </td>
 
                         {/* Đơn Giá Nhập */}
-                        <td className="py-2.5 px-3 text-right font-bold text-amber-900 bg-amber-50/40 border-x border-amber-100 whitespace-nowrap">
-                          {formatVND(p.costPrice)}
-                          <div className="text-[9px] text-amber-700/80 font-normal">đ / {p.unit}</div>
-                        </td>
+                        {!isStaff && (
+                          <td className="py-2.5 px-3 text-right font-bold text-amber-900 bg-amber-50/40 border-x border-amber-100 whitespace-nowrap">
+                            {formatVND(p.costPrice)}
+                            <div className="text-[9px] text-amber-700/80 font-normal">đ / {p.unit}</div>
+                          </td>
+                        )}
 
                         {/* Đơn Giá Bán */}
                         <td className="py-2.5 px-3 text-right font-black text-emerald-700 bg-slate-50/70 border-r border-slate-200 whitespace-nowrap">
@@ -728,36 +750,37 @@ export default function InventoryPage() {
                           )}
                         </td>
 
-                        {/* Lãi Trên 1 Đơn Vị */}
-                        <td className="py-2.5 px-3 text-right bg-emerald-50/40 border-r border-emerald-100 whitespace-nowrap">
-                          {p.sellingPrice > 0 ? (
-                            <>
-                              <div className="font-black text-emerald-700">
-                                +{formatVND(profitPerUnit)}
-                              </div>
-                              <div className="text-[9px] font-bold text-emerald-600">
-                                Lãi {marginPercent}%
-                              </div>
-                            </>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
+                        {/* Lãi & Giá trị tồn (chỉ admin) */}
+                        {!isStaff && (
+                          <>
+                            <td className="py-2.5 px-3 text-right bg-emerald-50/40 border-r border-emerald-100 whitespace-nowrap">
+                              {p.sellingPrice > 0 ? (
+                                <>
+                                  <div className="font-black text-emerald-700">
+                                    +{formatVND(profitPerUnit)}
+                                  </div>
+                                  <div className="text-[9px] font-bold text-emerald-600">
+                                    Lãi {marginPercent}%
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
 
-                        {/* Tổng Vốn Tồn */}
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
-                          {formatVND(p.costValue)}
-                        </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                              {formatVND(p.costValue)}
+                            </td>
 
-                        {/* Tổng Tiền Bán Dự Kiến */}
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                          {p.sellingPrice > 0 ? formatVND(p.sellingValue) : '-'}
-                        </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
+                              {p.sellingPrice > 0 ? formatVND(p.sellingValue) : '-'}
+                            </td>
 
-                        {/* Lãi Tồn Dự Kiến */}
-                        <td className="py-2.5 px-3 text-right font-black text-emerald-700 whitespace-nowrap">
-                          {p.sellingPrice > 0 ? `+${formatVND(potentialProfit)}` : '-'}
-                        </td>
+                            <td className="py-2.5 px-3 text-right font-black text-emerald-700 whitespace-nowrap">
+                              {p.sellingPrice > 0 ? `+${formatVND(potentialProfit)}` : '-'}
+                            </td>
+                          </>
+                        )}
 
                         {/* Trạng Thái */}
                         <td className="py-2.5 px-2 text-center whitespace-nowrap">
@@ -777,15 +800,17 @@ export default function InventoryPage() {
                         </td>
 
                         {/* Sửa */}
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                          <button
-                            onClick={() => handleOpenEdit(p)}
-                            className="p-1.5 text-emerald-600 hover:bg-rose-100 rounded-lg transition-all"
-                            title="Chỉnh sửa đơn giá & tồn kho"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
+                        {!isStaff && (
+                          <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                            <button
+                              onClick={() => handleOpenEdit(p)}
+                              className="p-1.5 text-emerald-600 hover:bg-rose-100 rounded-lg transition-all"
+                              title="Chỉnh sửa đơn giá & tồn kho"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

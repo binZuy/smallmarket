@@ -3,12 +3,14 @@ import { prisma } from '@/lib/prisma';
 import { vnDateKey } from '@/lib/time';
 import { calculateLineTax, type TaxMode } from '@/lib/minvoice/tax';
 import { resolveInvoiceSeries } from '@/lib/minvoice/mapper';
+import { getRequestRole } from '@/lib/auth';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const isAdmin = (await getRequestRole(request)) === 'admin';
     const orders = await prisma.order.findMany({
       include: {
         items: true,
@@ -17,7 +19,25 @@ export async function GET() {
       orderBy: {
         createdAt: 'desc',
       },
+      ...(isAdmin ? {} : { take: 50 }),
     });
+
+    if (!isAdmin) {
+      const sanitized = orders.map(
+        ({
+          totalCostPrice: _tc,
+          profit: _p,
+          realProfit: _rp,
+          totalInputVat: _iv,
+          items,
+          ...orderRest
+        }) => ({
+          ...orderRest,
+          items: items.map(({ costPrice: _c, inputVat: _iiv, ...itemRest }) => itemRest),
+        })
+      );
+      return NextResponse.json(sanitized);
+    }
 
     return NextResponse.json(orders);
   } catch (error: any) {
@@ -220,6 +240,25 @@ export async function POST(request: Request) {
 
       return newOrder;
     });
+
+    const isAdmin = (await getRequestRole(request)) === 'admin';
+    if (!isAdmin) {
+      const {
+        totalCostPrice: _tc,
+        profit: _p,
+        realProfit: _rp,
+        totalInputVat: _iv,
+        items: savedItems,
+        ...orderRest
+      } = order;
+      return NextResponse.json(
+        {
+          ...orderRest,
+          items: savedItems.map(({ costPrice: _c, inputVat: _iiv, ...itemRest }) => itemRest),
+        },
+        { status: 201 }
+      );
+    }
 
     return NextResponse.json(order, { status: 201 });
   } catch (error: any) {

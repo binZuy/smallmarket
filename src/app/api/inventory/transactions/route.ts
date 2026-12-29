@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { vnDayStart, vnDayEnd } from '@/lib/time';
+import { getRequestRole } from '@/lib/auth';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   try {
+    const isAdmin = (await getRequestRole(request)) === 'admin';
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') || '';
     const q = searchParams.get('q') || '';
@@ -51,6 +53,12 @@ export async function GET(request: Request) {
         },
       },
     });
+
+    if (!isAdmin) {
+      return NextResponse.json(
+        transactions.map(({ unitPrice: _u, totalAmount: _t, supplier: _s, ...rest }) => rest)
+      );
+    }
 
     return NextResponse.json(transactions);
   } catch (error: any) {

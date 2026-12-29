@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getRequestRole } from '@/lib/auth';
 
 export const preferredRegion = 'sin1';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   try {
+    const role = await getRequestRole(request);
+    const isAdmin = role === 'admin';
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('q') || '';
     const category = searchParams.get('category') || '';
@@ -66,6 +69,21 @@ export async function GET(request: Request) {
       if (status === 'in') return p.stockStatus === 'IN_STOCK';
       return true;
     });
+
+    if (!isAdmin) {
+      return NextResponse.json({
+        summary: {
+          totalProducts,
+          totalStockUnits,
+          lowStockCount,
+          outOfStockCount,
+        },
+        products: filtered.map(
+          ({ costPrice: _c, costValue: _cv, sellingValue: _sv, hasInputInvoice: _h, costIncludesVat: _civ, ...rest }) =>
+            rest
+        ),
+      });
+    }
 
     return NextResponse.json({
       summary: {

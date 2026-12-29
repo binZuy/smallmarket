@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ShiftType, ShiftStatus } from '@prisma/client';
+import { getRequestRole } from '@/lib/auth';
 
 export async function GET(req: Request) {
   try {
+    const isAdmin = (await getRequestRole(req)) === 'admin';
     const { searchParams } = new URL(req.url);
     const date = searchParams.get('date');
     const month = searchParams.get('month');
@@ -41,6 +43,18 @@ export async function GET(req: Request) {
       ],
     });
 
+    if (!isAdmin) {
+      const sanitized = shifts.map(({ hourlyRate: _hr, employee, ...rest }) => ({
+        ...rest,
+        employee: {
+          id: employee.id,
+          name: employee.name,
+          active: employee.active,
+        },
+      }));
+      return NextResponse.json(sanitized);
+    }
+
     return NextResponse.json(shifts);
   } catch (error) {
     console.error('Error fetching shifts:', error);
@@ -50,6 +64,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    if ((await getRequestRole(req)) !== 'admin') {
+      return NextResponse.json({ error: 'Chỉ tài khoản admin được xếp ca làm việc' }, { status: 403 });
+    }
     const body = await req.json();
     const { employeeId, date, shiftType, startTime, endTime, actualHours, hourlyRate, status, notes } = body;
 

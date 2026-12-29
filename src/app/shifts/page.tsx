@@ -51,6 +51,7 @@ export default function ShiftSchedulePage() {
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
   const [currentMonthStr, setCurrentMonthStr] = useState<string>(vnDateKey().slice(0, 7));
   const [activeTab, setActiveTab] = useState<'weekly' | 'monthly' | 'employees'>('weekly');
+  const [isStaff, setIsStaff] = useState(false);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [shifts, setShifts] = useState<ShiftAssignment[]>([]);
@@ -104,6 +105,11 @@ export default function ShiftSchedulePage() {
   }, []);
 
   useEffect(() => {
+    const staff = document.cookie.includes('sm_role=staff');
+    setIsStaff(staff);
+    if (!staff) {
+      fetchEmployees();
+    }
     fetchWeekShifts();
   }, [currentDate]);
 
@@ -519,35 +525,41 @@ export default function ShiftSchedulePage() {
               >
                 Theo Tuần
               </button>
-              <button
-                onClick={() => setActiveTab('monthly')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  activeTab === 'monthly'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-emerald-800 hover:bg-emerald-100'
-                }`}
-              >
-                Bảng Lương Tháng
-              </button>
-              <button
-                onClick={() => setActiveTab('employees')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  activeTab === 'employees'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-emerald-800 hover:bg-emerald-100'
-                }`}
-              >
-                Nhân Viên ({employees.length})
-              </button>
+              {!isStaff && (
+                <>
+                  <button
+                    onClick={() => setActiveTab('monthly')}
+                    className={`px-3 py-1.5 rounded-lg transition-all ${
+                      activeTab === 'monthly'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-emerald-800 hover:bg-emerald-100'
+                    }`}
+                  >
+                    Bảng Lương Tháng
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('employees')}
+                    className={`px-3 py-1.5 rounded-lg transition-all ${
+                      activeTab === 'employees'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-emerald-800 hover:bg-emerald-100'
+                    }`}
+                  >
+                    Nhân Viên ({employees.length})
+                  </button>
+                </>
+              )}
             </div>
 
-            <button
-              onClick={openAddEmployeeModal}
-              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 whitespace-nowrap"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Thêm NV</span>
-            </button>
+            {!isStaff && (
+              <button
+                onClick={openAddEmployeeModal}
+                className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm shadow-xs transition-all active:scale-95 whitespace-nowrap"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Thêm NV</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -582,24 +594,26 @@ export default function ShiftSchedulePage() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={handleSyncCurrentWeekToFuture}
-                  disabled={isSyncing}
-                  className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-2 rounded-xl font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95 disabled:opacity-50"
-                  title="Sao chép lịch phân ca của tuần này cho các tuần tới trong tháng mà không cần xếp lịch lại từng tuần"
-                >
-                  <span>🚀 Đồng Bộ Tuần Này Cho Các Tuần Sau</span>
-                </button>
+              {!isStaff && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleSyncCurrentWeekToFuture}
+                    disabled={isSyncing}
+                    className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-2 rounded-xl font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95 disabled:opacity-50"
+                    title="Sao chép lịch phân ca của tuần này cho các tuần tới trong tháng mà không cần xếp lịch lại từng tuần"
+                  >
+                    <span>🚀 Đồng Bộ Tuần Này Cho Các Tuần Sau</span>
+                  </button>
 
-                <button
-                  onClick={() => openAddShiftModal()}
-                  className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Xếp Ca Mới</span>
-                </button>
-              </div>
+                  <button
+                    onClick={() => openAddShiftModal()}
+                    className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Xếp Ca Mới</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Shift Roster Grid by Days */}

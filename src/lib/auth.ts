@@ -6,11 +6,17 @@ export const SESSION_COOKIE = 'sm_session';
 export const ROLE_COOKIE = 'sm_role'; // chỉ để giao diện ẩn/hiện menu, máy chủ không tin cookie này
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
-// Sổ Quỹ và ảnh/file đối chiếu của Sổ Quỹ chỉ dành cho admin
+// Sổ Quỹ, báo cáo doanh thu/lãi, và quản lý nhân sự/lương chỉ dành cho admin
 export const ADMIN_ONLY_PREFIXES = [
   '/finance',
   '/api/finance',
   '/api/transactions',
+  '/api/stats',
+  '/api/employees',
+  '/api/inventory/import',
+  '/api/inventory/export',
+  '/api/shifts/apply-template',
+  '/api/shifts/copy-week',
   '/image',
   '/chitiet_sotay.csv',
 ] as const;
@@ -93,4 +99,14 @@ export async function readSession(token: string | undefined): Promise<Role | nul
   if ((role !== 'admin' && role !== 'staff') || !isEnabled(role) || !mac) return null;
   if (!(Number(expires) > Date.now() / 1000)) return null;
   return safeEqual(mac, await sessionSignature(role, expires)) ? role : null;
+}
+
+export async function getRequestRole(request: Request): Promise<Role | null> {
+  const cookieHeader = request.headers.get('cookie') || '';
+  const match = cookieHeader
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`));
+  const token = match ? decodeURIComponent(match.slice(SESSION_COOKIE.length + 1)) : undefined;
+  return readSession(token);
 }

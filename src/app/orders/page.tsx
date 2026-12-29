@@ -112,7 +112,14 @@ export default function OrdersAndProfitPage() {
   const [loading, setLoading] = useState(true);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isStaff, setIsStaff] = useState(false);
   const [activeTab, setActiveTab] = useState<'profit' | 'daily' | 'products' | 'orders'>('profit');
+
+  useEffect(() => {
+    const staff = document.cookie.includes('sm_role=staff');
+    setIsStaff(staff);
+    if (staff) setActiveTab('orders');
+  }, []);
 
   // Filter states
   const [period, setPeriod] = useState<string>('this_month');
@@ -165,6 +172,7 @@ export default function OrdersAndProfitPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      const staff = document.cookie.includes('sm_role=staff');
       let statsUrl = `/api/stats?period=${period}`;
       if (period === 'custom' && customFrom && customTo) {
         statsUrl += `&from=${customFrom}&to=${customTo}`;
@@ -172,7 +180,7 @@ export default function OrdersAndProfitPage() {
 
       const [ordersRes, statsRes] = await Promise.all([
         fetch('/api/orders'),
-        fetch(statsUrl),
+        staff ? Promise.resolve(null) : fetch(statsUrl),
       ]);
 
       if (ordersRes.ok) {
@@ -180,7 +188,7 @@ export default function OrdersAndProfitPage() {
         setOrders(ordersData);
       }
 
-      if (statsRes.ok) {
+      if (statsRes && statsRes.ok) {
         const statsData = await statsRes.json();
         setStats(statsData);
       }
@@ -242,7 +250,7 @@ export default function OrdersAndProfitPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-16">
-      <Navbar onOpenAddSidebar={() => setIsSidebarOpen(true)} />
+      <Navbar onOpenAddSidebar={isStaff ? undefined : () => setIsSidebarOpen(true)} />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 space-y-3">
         {/* Header Title & Period Filter */}
@@ -250,21 +258,25 @@ export default function OrdersAndProfitPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-[#0f172a] flex items-center gap-2">
               <BarChart3 className="w-6 h-6 text-emerald-600" />
-              Báo Cáo Doanh Thu & Lợi Nhuận
+              {isStaff ? 'Đơn Hàng & Hóa Đơn Điện Tử' : 'Báo Cáo Doanh Thu & Lợi Nhuận'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">
-              Đo lường doanh thu bán lẻ, giá vốn, chi phí phát sinh và lợi nhuận ròng.
+              {isStaff
+                ? 'Tra cứu đơn hàng đã bán, xuất hóa đơn điện tử và in bản thể hiện PDF.'
+                : 'Đo lường doanh thu bán lẻ, giá vốn, chi phí phát sinh và lợi nhuận ròng.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Xuất Báo Cáo</span>
-            </button>
+            {!isStaff && (
+              <button
+                onClick={handleExportExcel}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Xuất Báo Cáo</span>
+              </button>
+            )}
             <button
               onClick={fetchData}
               className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 transition-all"
@@ -276,6 +288,7 @@ export default function OrdersAndProfitPage() {
         </div>
 
         {/* Period Selector Pills */}
+        {!isStaff && (
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-slate-200/60 rounded-xl shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wide">
             Kỳ Báo Cáo:
@@ -302,9 +315,10 @@ export default function OrdersAndProfitPage() {
             </button>
           ))}
         </div>
+        )}
 
         {/* Custom date range inputs if selected */}
-        {period === 'custom' && (
+        {!isStaff && period === 'custom' && (
           <div className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-medium">
             <span>Từ ngày:</span>
             <input
@@ -324,7 +338,7 @@ export default function OrdersAndProfitPage() {
         )}
 
         {/* 5 Main Financial KPI Cards */}
-        {stats && (
+        {!isStaff && stats && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
             {/* 1. Revenue */}
             <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
@@ -454,6 +468,7 @@ export default function OrdersAndProfitPage() {
         )}
 
         {/* View Tabs */}
+        {!isStaff && (
         <div className="flex items-center gap-1.5 p-1 bg-white border border-slate-200/60 rounded-xl overflow-x-auto shadow-xs">
           <button
             onClick={() => setActiveTab('profit')}
@@ -503,9 +518,10 @@ export default function OrdersAndProfitPage() {
             <span>Đơn Hàng Gần Đây ({orders.length})</span>
           </button>
         </div>
+        )}
 
         {/* TAB: TỔNG QUAN LỢI NHUẬN (PROFIT SUMMARY) */}
-        {activeTab === 'profit' && stats && (
+        {!isStaff && activeTab === 'profit' && stats && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Profit Calculation Breakdown */}
             <div className="bg-white p-4 rounded-xl border border-slate-200/60 shadow-xs space-y-3">
@@ -919,9 +935,11 @@ export default function OrdersAndProfitPage() {
                           <div className="text-xs font-black text-[#0f172a]">
                             {formatVND(order.totalSellingPrice)}
                           </div>
-                          <div className="text-[10px] text-emerald-600 font-bold">
-                            Lãi +{formatVND(order.profit)}
-                          </div>
+                          {!isStaff && order.profit !== undefined && (
+                            <div className="text-[10px] text-emerald-600 font-bold">
+                              Lãi +{formatVND(order.profit)}
+                            </div>
+                          )}
                         </div>
                         {isExpanded ? (
                           <ChevronUp className="w-4 h-4 text-slate-400" />
@@ -993,9 +1011,11 @@ export default function OrdersAndProfitPage() {
                                 {item.productName} <span className="font-bold text-emerald-600">x{item.quantity}</span>
                               </span>
                               <div className="flex items-center gap-3 text-[11px]">
-                                <span className="text-slate-400">
-                                  Vốn: {formatVND(item.costPrice * item.quantity)}
-                                </span>
+                                {!isStaff && item.costPrice !== undefined && (
+                                  <span className="text-slate-400">
+                                    Vốn: {formatVND(item.costPrice * item.quantity)}
+                                  </span>
+                                )}
                                 <span className="font-bold text-slate-900">
                                   Bán: {formatVND(item.sellingPrice * item.quantity)}
                                 </span>
