@@ -11,10 +11,22 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [requireAdmin, setRequireAdmin] = useState(false);
+  const [nextParam, setNextParam] = useState('/');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setRequireAdmin(params.get('admin') === '1');
+    setNextParam(params.get('next') || '/');
+    const urlError = params.get('error');
+    if (urlError) setError(urlError);
+
+    // Xóa username/password khỏi thanh URL nếu trình duyệt vừa lỡ submit dạng GET trước khi JS kịp tải
+    if (params.has('username') || params.has('password')) {
+      params.delete('username');
+      params.delete('password');
+      const clean = params.toString();
+      window.history.replaceState({}, '', clean ? `/login?${clean}` : '/login');
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,7 +86,14 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200">
+      <form
+        method="POST"
+        action="/api/auth/login"
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200"
+      >
+        <input type="hidden" name="next" value={nextParam} />
+        <input type="hidden" name="requireAdmin" value={requireAdmin ? '1' : '0'} />
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="p-3 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-md">
             <Lock className="w-7 h-7" />
