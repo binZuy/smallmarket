@@ -1,7 +1,11 @@
 # Tài Liệu Thiết Kế Cơ Sở Dữ Liệu (`smallmarket` — PostgreSQL / Prisma)
 
 > **Hệ quản trị CSDL:** Supabase PostgreSQL (kết nối qua Prisma ORM v6 tại [schema.prisma](file:///C:/Users/Duy/Desktop/small/smallmarket/prisma/schema.prisma)).
-> **Tổng quan:** Toàn bộ hệ thống gồm **7 bảng dữ liệu chính** chia làm **4 phân hệ nghiệp vụ**: Hàng hóa & Kho, Bán hàng & Hóa đơn điện tử M-Invoice, Sổ Quỹ thu chi, và Nhân sự & Xếp ca.
+> **Tổng quan:** Toàn bộ hệ thống `smallmarket` gồm **8 bảng dữ liệu riêng** chia làm **4 phân hệ nghiệp vụ**: Hàng hóa & Kho, Bán hàng & Hóa đơn điện tử M-Invoice, Sổ Quỹ thu chi, và Nhân sự & Xếp ca.
+>
+> [!CAUTION]
+> **Database dùng chung nhiều dự án (`Shared Database`):** Instance Supabase hiện tại (`zuplxrabnznwjdxsrbhc`) đang chứa đồng thời các bảng của ứng dụng **`fc-bong-da`** (`users`, `members`, `match_sessions`, `match_attendances`, `payment_records`, `payment_bundles`, `sepay_transactions`, `Account`, `Session`...).
+> **Tuyệt đối KHÔNG chạy** `prisma migrate reset` hoặc `prisma db push --accept-data-loss` trên database này để không làm ảnh hưởng tới dữ liệu của `fc-bong-da`!
 > *(Lưu ý: Tài khoản đăng nhập `admin` / `staff` không lưu trong Database mà xác thực bằng biến môi trường `.env` + chữ ký HMAC-SHA256 để tối ưu tốc độ Middleware và bảo mật).*
 
 ---
