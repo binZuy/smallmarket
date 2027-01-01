@@ -34,6 +34,7 @@ export async function POST(request: Request) {
 
         let productId = item.productId;
         let productName = item.name;
+        const cleanSku = typeof item.sku === 'string' && item.sku.trim() ? item.sku.trim() : undefined;
 
         if (productId) {
           // Update existing product: increment stockQuantity and update costPrice if supplied
@@ -45,14 +46,20 @@ export async function POST(request: Request) {
               },
               costPrice: costPrice > 0 ? costPrice : undefined,
               ...(item.sellingPrice && { sellingPrice: Number(item.sellingPrice) }),
+              ...(cleanSku && { sku: cleanSku }),
             },
           });
           productName = updated.name;
         } else if (productName && productName.trim() !== '') {
-          // Check if product with this name exists
-          let product = await tx.product.findFirst({
-            where: { name: productName.trim() },
-          });
+          // Check if product with this SKU or name exists
+          let product = cleanSku
+            ? await tx.product.findUnique({ where: { sku: cleanSku } })
+            : null;
+          if (!product) {
+            product = await tx.product.findFirst({
+              where: { name: productName.trim() },
+            });
+          }
 
           if (product) {
             productId = product.id;
@@ -62,6 +69,7 @@ export async function POST(request: Request) {
                 stockQuantity: { increment: qty },
                 costPrice: costPrice > 0 ? costPrice : product.costPrice,
                 ...(item.sellingPrice && { sellingPrice: Number(item.sellingPrice) }),
+                ...(cleanSku && !product.sku && { sku: cleanSku }),
               },
             });
           } else {
@@ -69,6 +77,7 @@ export async function POST(request: Request) {
             const newProduct = await tx.product.create({
               data: {
                 name: productName.trim(),
+                sku: cleanSku || null,
                 costPrice: costPrice,
                 sellingPrice: Number(item.sellingPrice) || costPrice * 1.3,
                 stockQuantity: qty,

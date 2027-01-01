@@ -1,12 +1,27 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, Plus, Save, Edit2, Check, AlertCircle, RefreshCw, Trash2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import {
+  X,
+  Plus,
+  Save,
+  Edit2,
+  Check,
+  AlertCircle,
+  RefreshCw,
+  Trash2,
+  Barcode,
+  Camera,
+  Search,
+} from 'lucide-react';
 import { formatVND } from '@/lib/utils';
 import ProductIcon from './ProductIcon';
+import BarcodeScannerModal from './BarcodeScannerModal';
+import { playScanBeep } from '@/lib/barcode-sound';
 
 interface Product {
   id: string;
+  sku?: string | null;
   name: string;
   costPrice: number;
   sellingPrice: number;
@@ -20,6 +35,8 @@ interface ProductSidebarProps {
   onClose: () => void;
   products?: Product[];
   onProductAdded: () => void;
+  /** Mã vạch điền sẵn khi quét trúng mã mới chưa có trong kho */
+  initialSku?: string;
 }
 
 export default function ProductSidebar({
@@ -27,12 +44,15 @@ export default function ProductSidebar({
   onClose,
   products: initialProducts,
   onProductAdded,
+  initialSku = '',
 }: ProductSidebarProps) {
   const [productList, setProductList] = useState<Product[]>(initialProducts || []);
   const [loadingList, setLoadingList] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState('');
 
   // New product state
   const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [stockQuantity, setStockQuantity] = useState('10');
@@ -45,12 +65,17 @@ export default function ProductSidebar({
   // Editing state for existing products
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editSku, setEditSku] = useState('');
   const [editSelling, setEditSelling] = useState('');
   const [editCost, setEditCost] = useState('');
   const [editUnit, setEditUnit] = useState('cái');
   const [editVatRate, setEditVatRate] = useState('10');
   const [editHasInputInvoice, setEditHasInputInvoice] = useState(true);
   const [updateLoading, setUpdateLoading] = useState(false);
+
+  // Camera scanner target: 'new' | 'edit' | null
+  const [cameraTarget, setCameraTarget] = useState<'new' | 'edit' | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch all products automatically when sidebar is opened
   const loadSidebarProducts = async () => {
@@ -71,8 +96,12 @@ export default function ProductSidebar({
   useEffect(() => {
     if (isOpen) {
       loadSidebarProducts();
+      if (initialSku) {
+        setSku(initialSku);
+        setTimeout(() => nameInputRef.current?.focus(), 100);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialSku]);
 
   if (!isOpen) return null;
 
@@ -92,6 +121,7 @@ export default function ProductSidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
+          sku: sku.trim() || null,
           costPrice: Number(costPrice) || 0,
           sellingPrice: Number(sellingPrice) || 0,
           stockQuantity: Number(stockQuantity) || 0,
@@ -107,6 +137,7 @@ export default function ProductSidebar({
       }
 
       setName('');
+      setSku('');
       setSellingPrice('');
       setCostPrice('');
       setStockQuantity('10');
@@ -125,6 +156,7 @@ export default function ProductSidebar({
   const startEditProduct = (product: Product) => {
     setEditingId(product.id);
     setEditName(product.name);
+    setEditSku(product.sku || '');
     setEditSelling(product.sellingPrice > 0 ? product.sellingPrice.toString() : '');
     setEditCost(product.costPrice > 0 ? product.costPrice.toString() : '');
     setEditUnit(product.unit || 'cái');
@@ -140,6 +172,7 @@ export default function ProductSidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: editName.trim() || undefined,
+          sku: editSku.trim() || null,
           sellingPrice: editSelling === '' ? 0 : Number(editSelling),
           costPrice: editCost === '' ? 0 : Number(editCost),
           unit: editUnit.trim() || 'cái',
@@ -149,7 +182,8 @@ export default function ProductSidebar({
       });
 
       if (!res.ok) {
-        throw new Error('Lỗi cập nhật');
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || 'Lỗi cập nhật');
       }
 
       setEditingId(null);
@@ -184,6 +218,15 @@ export default function ProductSidebar({
     }
   };
 
+  const filteredList = productList.filter((p) => {
+    const q = sidebarSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.name.toLowerCase().includes(q) ||
+      (p.sku && p.sku.toLowerCase().includes(q))
+    );
+  });
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-xs flex justify-end">
       <div className="w-full sm:max-w-md bg-[#f8fafc] h-full shadow-2xl flex flex-col border-l border-slate-200">
@@ -191,7 +234,7 @@ export default function ProductSidebar({
         <div className="p-3.5 bg-[#0f172a] text-white flex items-center justify-between border-b border-[#1e293b]">
           <div className="flex items-center gap-2">
             <Plus className="w-4 h-4 text-amber-300" />
-            <h2 className="text-sm sm:text-base font-bold">Thêm & Quản Lý Sản Phẩm</h2>
+            <h2 className="text-sm sm:text-base font-bold">Thêm & Quản Lý Sản Phẩm / Mã Vạch</h2>
           </div>
           <button
             onClick={onClose}
@@ -210,17 +253,51 @@ export default function ProductSidebar({
             </h3>
 
             {error && (
-              <div className="p-2 bg-slate-100 border border-slate-200 text-emerald-700 text-xs font-semibold rounded flex items-center gap-1.5">
+              <div className="p-2 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded flex items-center gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
             <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-0.5 flex items-center gap-1">
+                <Barcode className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Mã vạch / SKU (Tùy chọn — đặt chuột rồi bắn súng hoặc bấm Cam)</span>
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      // Chặn súng quét mã vạch tự submit form trước khi nhập tên/giá
+                      e.preventDefault();
+                      playScanBeep('success');
+                      nameInputRef.current?.focus();
+                    }
+                  }}
+                  placeholder="VD: 8934588012112"
+                  className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCameraTarget('new')}
+                  className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shrink-0"
+                  title="Mở camera quét mã vạch"
+                >
+                  <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Quét</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                 Tên mặt hàng
               </label>
               <input
+                ref={nameInputRef}
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -331,13 +408,24 @@ export default function ProductSidebar({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Sửa Giá Sản Phẩm Hiện Có ({productList.length})
+                Sửa Giá & Gán Mã Vạch ({productList.length})
               </h3>
               {loadingList && <RefreshCw className="w-3 h-3 text-slate-500 animate-spin" />}
             </div>
 
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                placeholder="Tìm nhanh theo tên hoặc mã vạch..."
+                className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-emerald-400"
+              />
+            </div>
+
             <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
-              {productList.map((p) => {
+              {filteredList.map((p) => {
                 const isEditing = editingId === p.id;
 
                 return (
@@ -347,6 +435,37 @@ export default function ProductSidebar({
                   >
                     {isEditing ? (
                       <div className="space-y-2">
+                        <div>
+                          <label className="text-[10px] text-slate-500 font-bold block mb-0.5">
+                            Mã vạch / SKU (đặt chuột rồi bắn súng hoặc bấm Cam)
+                          </label>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={editSku}
+                              onChange={(e) => setEditSku(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  playScanBeep('success');
+                                }
+                              }}
+                              placeholder="Quét mã vạch sản phẩm..."
+                              autoFocus
+                              className="flex-1 px-2 py-1 border border-emerald-300 bg-emerald-50/30 rounded text-xs font-mono font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setCameraTarget('edit')}
+                              className="px-2 py-1 bg-slate-900 text-white rounded text-[11px] font-bold flex items-center gap-1 shrink-0"
+                              title="Quét bằng camera"
+                            >
+                              <Camera className="w-3 h-3 text-emerald-400" />
+                              <span>Cam</span>
+                            </button>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="text-[10px] text-slate-500 font-bold block mb-0.5">Tên sản phẩm</label>
                           <input
@@ -439,7 +558,7 @@ export default function ProductSidebar({
                               disabled={updateLoading}
                               className="px-2.5 py-1 text-[11px] bg-emerald-600 text-white rounded font-bold flex items-center gap-1"
                             >
-                              <Check className="w-3 h-3" /> Lưu Giá
+                              <Check className="w-3 h-3" /> Lưu
                             </button>
                           </div>
                         </div>
@@ -448,21 +567,37 @@ export default function ProductSidebar({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <ProductIcon name={p.name} className="w-4 h-4 shrink-0" />
-                          <div className="min-w-0 flex-1 flex items-baseline gap-1.5">
-                            <span className="font-bold text-slate-900 truncate text-xs">{p.name}</span>
-                            <span className={`text-xs font-extrabold shrink-0 ${p.sellingPrice > 0 ? 'text-emerald-600' : 'text-amber-600 bg-amber-50 px-1 rounded text-[10px]'}`}>
-                              {p.sellingPrice > 0 ? formatVND(p.sellingPrice) : 'Chưa giá'}
-                            </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="font-bold text-slate-900 truncate text-xs">{p.name}</span>
+                              <span
+                                className={`text-xs font-extrabold shrink-0 ${
+                                  p.sellingPrice > 0
+                                    ? 'text-emerald-600'
+                                    : 'text-amber-600 bg-amber-50 px-1 rounded text-[10px]'
+                                }`}
+                              >
+                                {p.sellingPrice > 0 ? formatVND(p.sellingPrice) : 'Chưa giá'}
+                              </span>
+                            </div>
+                            {p.sku ? (
+                              <div className="text-[10px] font-mono font-semibold text-slate-500 flex items-center gap-1">
+                                <Barcode className="w-2.5 h-2.5 text-emerald-600" />
+                                <span>{p.sku}</span>
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-slate-400">Chưa gán mã vạch</div>
+                            )}
                           </div>
                         </div>
 
                         <button
                           onClick={() => startEditProduct(p)}
-                          className="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-emerald-700 rounded-md shrink-0 flex items-center gap-1 text-xs font-bold"
-                          title="Sửa giá"
+                          className="px-2 py-1 bg-slate-100 hover:bg-emerald-50 text-emerald-700 rounded-md shrink-0 flex items-center gap-1 text-xs font-bold"
+                          title="Sửa giá & gán mã vạch"
                         >
                           <Edit2 className="w-3 h-3" />
-                          <span>Sửa Giá</span>
+                          <span>{p.sku ? 'Sửa' : 'Gán Mã'}</span>
                         </button>
                       </div>
                     )}
@@ -473,6 +608,21 @@ export default function ProductSidebar({
           </div>
         </div>
       </div>
+
+      <BarcodeScannerModal
+        isOpen={cameraTarget !== null}
+        onClose={() => setCameraTarget(null)}
+        title={cameraTarget === 'edit' ? 'Quét Mã Gán Cho Sản Phẩm' : 'Quét Mã Sản Phẩm Mới'}
+        onDetected={(code) => {
+          playScanBeep('success');
+          if (cameraTarget === 'edit') {
+            setEditSku(code);
+          } else {
+            setSku(code);
+            setTimeout(() => nameInputRef.current?.focus(), 100);
+          }
+        }}
+      />
     </div>
   );
 }

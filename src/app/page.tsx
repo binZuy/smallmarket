@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Navbar from '@/components/Navbar';
 import ProductSidebar from '@/components/ProductSidebar';
 import ProductIcon from '@/components/ProductIcon';
 import InvoiceModal, { BuyerFormValue, DEFAULT_BUYER_FORM } from '@/components/InvoiceModal';
+import BarcodeScannerModal, { ScanFeedback } from '@/components/BarcodeScannerModal';
+import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
+import { playScanBeep } from '@/lib/barcode-sound';
 import { formatVND } from '@/lib/utils';
 import {
   CheckSquare,
@@ -20,10 +23,15 @@ import {
   Printer,
   Banknote,
   CreditCard,
+  Barcode,
+  Camera,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 
 interface Product {
   id: string;
+  sku?: string | null;
   name: string;
   costPrice: number;
   sellingPrice: number;
@@ -36,12 +44,29 @@ interface CartItem extends Product {
   quantity: number;
 }
 
+type ScanNotice =
+  | {
+      type: 'found';
+      code: string;
+      productId: string;
+      productName: string;
+    }
+  | {
+      type: 'not_found';
+      code: string;
+    };
+
 export default function POSPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<Record<string, CartItem>>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [pendingNewSku, setPendingNewSku] = useState('');
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [scanNotice, setScanNotice] = useState<ScanNotice | null>(null);
+  const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
@@ -74,12 +99,128 @@ export default function POSPage() {
   useEffect(() => {
     setIsStaff(document.cookie.includes('sm_role=staff'));
     fetchProducts();
+    return () => {
+      if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+    };
   }, []);
 
-  // Filter products by search query
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const showTemporaryScanNotice = useCallback((notice: ScanNotice) => {
+    setScanNotice(notice);
+    if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
+    scanTimerRef.current = setTimeout(() => {
+      setScanNotice(null);
+    }, 6500);
+  }, []);
+
+  // Cộng +1 sản phẩm vào giỏ hàng (dùng chung cho súng quét mã vạch & camera)
+  const incrementProductInCart = useCallback((product: Product) => {
+    setSelectedItems((prev) => {
+      const existing = prev[product.id];
+      const nextQty = existing ? existing.quantity + 1 : 1;
+      return {
+        ...prev,
+        [product.id]: {
+          ...product,
+          quantity: nextQty,
+        },
+      };
+    });
+  }, []);
+
+  // Xử lý khi nhận mã vạch từ súng quét HID hoặc Camera điện thoại
+  const handleBarcodeDetected = useCallback(
+    (rawCode: string): ScanFeedback => {
+      const code = rawCode.trim();
+      const matched = products.find(
+        (p) => p.sku && p.sku.trim().toLowerCase() === code.toLowerCase()
+      );
+
+      if (matched) {
+        incrementProductInCart(matched);
+        playScanBeep('success');
+        showTemporaryScanNotice({
+          type: 'found',
+          code,
+          productId: matched.id,
+          productName: matched.name,
+        });
+        return {
+          type: 'success',
+          message: `Đã thêm: ${matched.name} (+1)`,
+        };
+      }
+
+      playScanBeep('warning');
+      showTemporaryScanNotice({
+        type: 'not_found',
+        code,
+      });
+      return {
+        type: 'warning',
+        message: `Chưa có sản phẩm gắn mã: ${code}`,
+      };
+    },
+    [products, incrementProductInCart, showTemporaryScanNotice]
   );
+
+  // Lắng nghe súng quét mã vạch toàn trang (không cần đặt chuột vào ô tìm kiếm)
+  useBarcodeScanner({
+    enabled: !isSidebarOpen && !isInvoiceModalOpen && !isCameraOpen && !submitting,
+    onScan: (code) => {
+      handleBarcodeDetected(code);
+    },
+  });
+
+  // Filter products by search query (tên hoặc mã vạch SKU)
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredProducts = products.filter((p) => {
+    if (!normalizedQuery) return true;
+    return (
+      p.name.toLowerCase().includes(normalizedQuery) ||
+      Boolean(p.sku && p.sku.toLowerCase().includes(normalizedQuery))
+    );
+  });
+
+  // Xử lý khi đặt trỏ chuột trong ô Search và bắn súng mã vạch (súng gửi phím Enter cuối chuỗi)
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    // 1. Khớp chính xác mã vạch SKU -> cộng thẳng vào giỏ & xóa ô tìm kiếm
+    const exactSkuMatch = products.find(
+      (p) => p.sku && p.sku.trim().toLowerCase() === q.toLowerCase()
+    );
+    if (exactSkuMatch) {
+      e.preventDefault();
+      handleBarcodeDetected(q);
+      setSearchQuery('');
+      return;
+    }
+
+    // 2. Nếu chỉ lọc ra đúng 1 sản phẩm duy nhất -> Enter cộng luôn sản phẩm đó
+    if (filteredProducts.length === 1) {
+      e.preventDefault();
+      const target = filteredProducts[0];
+      incrementProductInCart(target);
+      playScanBeep('success');
+      showTemporaryScanNotice({
+        type: 'found',
+        code: target.sku || q,
+        productId: target.id,
+        productName: target.name,
+      });
+      setSearchQuery('');
+      return;
+    }
+
+    // 3. Nếu chuỗi giống mã vạch (không dấu cách, >= 5 ký tự) mà không khớp sản phẩm nào
+    if (/^[A-Za-z0-9\-_.]{5,}$/.test(q) && filteredProducts.length === 0) {
+      e.preventDefault();
+      handleBarcodeDetected(q);
+      setSearchQuery('');
+    }
+  };
 
   // Toggle tick product
   const toggleTickProduct = (product: Product) => {
@@ -198,6 +339,7 @@ export default function POSPage() {
         invoiceError,
       });
       setSelectedItems({});
+      setScanNotice(null);
       setBuyerForm(DEFAULT_BUYER_FORM);
       setProducts((prev) =>
         prev.map((p) => {
@@ -218,7 +360,16 @@ export default function POSPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-28">
-      <Navbar onOpenAddSidebar={isStaff ? undefined : () => setIsSidebarOpen(true)} />
+      <Navbar
+        onOpenAddSidebar={
+          isStaff
+            ? undefined
+            : () => {
+                setPendingNewSku('');
+                setIsSidebarOpen(true);
+              }
+        }
+      />
 
       {/* Main Container */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 space-y-2.5">
@@ -269,25 +420,60 @@ export default function POSPage() {
 
         {/* Short Header & Search Row */}
         <div className="bg-white p-2.5 sm:p-3.5 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between gap-2">
-          <h1 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight shrink-0">
-            Sản Phẩm
-          </h1>
+          <div className="flex items-center gap-2 shrink-0">
+            <h1 className="text-xs sm:text-sm font-black text-slate-800 tracking-tight">
+              Sản Phẩm
+            </h1>
+            <span
+              className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700"
+              title="Cầm máy quét mã vạch bắn trực tiếp tại trang này mà không cần click vào ô tìm kiếm"
+            >
+              <Barcode className="w-3 h-3" />
+              Súng quét: Sẵn sàng
+            </span>
+          </div>
 
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-7 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-400 font-medium"
-            />
+          {/* Search Box + Camera Barcode Button */}
+          <div className="flex items-center gap-1.5 flex-1 max-w-md">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Tìm tên hoặc bắn mã vạch..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                className="w-full pl-7 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-400 font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  title="Xóa tìm kiếm"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsCameraOpen(true)}
+              className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1 shrink-0"
+              title="Dùng Camera điện thoại quét mã vạch để thêm vào đơn"
+            >
+              <Camera className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Quét Cam</span>
+            </button>
           </div>
 
           {!isStaff && (
             <button
-              onClick={() => setIsSidebarOpen(true)}
+              onClick={() => {
+                setPendingNewSku('');
+                setIsSidebarOpen(true);
+              }}
               className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-lg shadow-xs flex items-center gap-0.5 shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -304,6 +490,93 @@ export default function POSPage() {
           </button>
         </div>
 
+        {/* Live Barcode Scan Notice Banner */}
+        {scanNotice && (
+          <div
+            className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 shadow-2xs ${
+              scanNotice.type === 'found'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                : 'bg-amber-50 border-amber-300 text-amber-950'
+            }`}
+          >
+            {scanNotice.type === 'found' ? (
+              <>
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="truncate">
+                    <span className="font-black">Đã quét: {scanNotice.productName}</span>
+                    <span className="ml-1.5 text-[11px] font-mono text-emerald-700">
+                      ({scanNotice.code})
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {selectedItems[scanNotice.productId] && (
+                    <div className="flex items-center gap-1 bg-white border border-emerald-200 rounded-lg px-1.5 py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(scanNotice.productId, -1)}
+                        className="p-0.5 hover:bg-slate-100 rounded text-emerald-700"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="font-black text-xs px-1">
+                        SL: {selectedItems[scanNotice.productId].quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(scanNotice.productId, 1)}
+                        className="p-0.5 hover:bg-slate-100 rounded text-emerald-700"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setScanNotice(null)}
+                    className="p-1 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="font-bold truncate">
+                    Mã vạch <b className="font-mono">{scanNotice.code}</b> chưa gắn cho sản phẩm nào
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!isStaff && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingNewSku(scanNotice.code);
+                        setIsSidebarOpen(true);
+                        setScanNotice(null);
+                      }}
+                      className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-lg text-[11px] flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Thêm SP với mã này</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setScanNotice(null)}
+                    className="p-1 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* ULTRA-COMPACT 1-LINE PRODUCT CARDS WITH COMFORTABLE PADDING */}
         {loading ? (
           <div className="bg-white p-8 rounded-xl border border-slate-200 text-center space-y-1">
@@ -313,12 +586,19 @@ export default function POSPage() {
         ) : filteredProducts.length === 0 ? (
           <div className="bg-white p-6 rounded-xl border border-slate-200 text-center space-y-2">
             <p className="text-xs font-bold text-slate-600">Không thấy sản phẩm</p>
-            <button
-              onClick={() => setIsSidebarOpen(true)}
-              className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold text-xs rounded-lg inline-flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" /> Thêm Mới
-            </button>
+            {!isStaff && (
+              <button
+                onClick={() => {
+                  setPendingNewSku(
+                    /^[A-Za-z0-9\-_.]{5,}$/.test(searchQuery.trim()) ? searchQuery.trim() : ''
+                  );
+                  setIsSidebarOpen(true);
+                }}
+                className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold text-xs rounded-lg inline-flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" /> Thêm Mới
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -349,7 +629,11 @@ export default function POSPage() {
                     <ProductIcon name={p.name} className="w-4.5 h-4.5 shrink-0" />
 
                     <div className="min-w-0 flex-1 flex items-baseline gap-2 truncate">
-                      <span className={`font-bold text-xs sm:text-sm truncate ${isSelected ? 'text-slate-900 font-black' : 'text-slate-800'}`}>
+                      <span
+                        className={`font-bold text-xs sm:text-sm truncate ${
+                          isSelected ? 'text-slate-900 font-black' : 'text-slate-800'
+                        }`}
+                      >
                         {p.name}
                       </span>
 
@@ -464,7 +748,13 @@ export default function POSPage() {
                 title="Bật/sửa thông tin xuất hóa đơn điện tử"
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>{issueInvoice ? (buyerForm.buyerType === 'BUSINESS' ? buyerForm.buyerTaxCode || 'HĐ Công ty' : 'HĐĐT: Bật') : 'HĐĐT'}</span>
+                <span>
+                  {issueInvoice
+                    ? buyerForm.buyerType === 'BUSINESS'
+                      ? buyerForm.buyerTaxCode || 'HĐ Công ty'
+                      : 'HĐĐT: Bật'
+                    : 'HĐĐT'}
+                </span>
               </button>
 
               {issueInvoice && (
@@ -506,9 +796,22 @@ export default function POSPage() {
 
       <ProductSidebar
         isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
+        onClose={() => {
+          setIsSidebarOpen(false);
+          setPendingNewSku('');
+        }}
         products={products}
         onProductAdded={fetchProducts}
+        initialSku={pendingNewSku}
+      />
+
+      <BarcodeScannerModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        title="Quét Mã Vạch Thêm Vào Đơn"
+        defaultContinuous={true}
+        allowContinuousToggle={true}
+        onDetected={(code) => handleBarcodeDetected(code)}
       />
 
       <InvoiceModal

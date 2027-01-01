@@ -24,12 +24,18 @@ import {
   Trash2,
   HelpCircle,
   Tag,
+  Barcode,
+  Camera,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { formatVNDateTime, vnDateKey } from '@/lib/time';
+import BarcodeScannerModal from '@/components/BarcodeScannerModal';
+import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
+import { playScanBeep } from '@/lib/barcode-sound';
 
 interface ProductInventory {
   id: string;
+  sku?: string | null;
   name: string;
   costPrice: number;
   sellingPrice: number;
@@ -82,6 +88,7 @@ export default function InventoryPage() {
 
   // Quick edit modal
   const [editingProduct, setEditingProduct] = useState<ProductInventory | null>(null);
+  const [editSku, setEditSku] = useState<string>('');
   const [editStock, setEditStock] = useState<number>(0);
   const [editCost, setEditCost] = useState<number>(0);
   const [editPrice, setEditPrice] = useState<number>(0);
@@ -89,6 +96,7 @@ export default function InventoryPage() {
   const [editUnit, setEditUnit] = useState<string>('cái');
   const [editCategory, setEditCategory] = useState<string>('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [cameraScanTarget, setCameraScanTarget] = useState<'search' | 'edit' | null>(null);
 
   // Import form state
   const [importSupplier, setImportSupplier] = useState('');
@@ -159,6 +167,7 @@ export default function InventoryPage() {
   // Quick edit product handler
   const handleOpenEdit = (p: ProductInventory) => {
     setEditingProduct(p);
+    setEditSku(p.sku || '');
     setEditStock(p.stockQuantity);
     setEditCost(p.costPrice);
     setEditPrice(p.sellingPrice);
@@ -166,6 +175,15 @@ export default function InventoryPage() {
     setEditUnit(p.unit || 'cái');
     setEditCategory(p.category || 'Hàng hoá');
   };
+
+  // Bắt súng quét mã vạch ngay tại trang Tồn Kho để lọc tức thì sản phẩm
+  useBarcodeScanner({
+    enabled: activeTab === 'stock' && !editingProduct && !cameraScanTarget,
+    onScan: (code) => {
+      playScanBeep('success');
+      setSearch(code);
+    },
+  });
 
   const handleSaveEdit = async () => {
     if (!editingProduct) return;
@@ -175,6 +193,7 @@ export default function InventoryPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          sku: editSku.trim() || null,
           stockQuantity: Number(editStock),
           costPrice: Number(editCost),
           sellingPrice: Number(editPrice),
@@ -188,7 +207,8 @@ export default function InventoryPage() {
         setEditingProduct(null);
         await fetchInventory();
       } else {
-        alert('Cập nhật thất bại, vui lòng thử lại');
+        const errData = await res.json().catch(() => null);
+        alert(errData?.error || 'Cập nhật thất bại, vui lòng thử lại');
       }
     } catch (e: any) {
       alert(e.message);
@@ -324,7 +344,11 @@ export default function InventoryPage() {
   const categoryList = Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[];
 
   const filteredProducts = products.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      Boolean(p.sku && p.sku.toLowerCase().includes(q));
     const matchesCategory = categoryFilter === 'all' || p.category === categoryFilter;
     if (statusFilter === 'out') return matchesSearch && matchesCategory && p.stockStatus === 'OUT_OF_STOCK';
     if (statusFilter === 'low') return matchesSearch && matchesCategory && p.stockStatus === 'LOW_STOCK';
@@ -345,6 +369,7 @@ export default function InventoryPage() {
       const potentialProfit = p.sellingValue - p.costValue;
       return {
         'STT': idx + 1,
+        'Mã Vạch (SKU)': p.sku || '',
         'Tên Hàng / Nguyên Liệu': p.name,
         'Danh Mục': p.category || 'Khác',
         'Đơn Vị Tính (ĐVT)': p.unit,
@@ -548,15 +573,26 @@ export default function InventoryPage() {
           <div className="bg-white rounded-xl border border-slate-200/60 shadow-xs overflow-hidden space-y-2">
             {/* Search & Status Filters */}
             <div className="p-3 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-              <div className="relative w-full sm:w-80">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Tìm theo tên sản phẩm hoặc nguyên liệu..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                />
+              <div className="relative w-full sm:w-96 flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Tìm tên SP hoặc quét mã vạch..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCameraScanTarget('search')}
+                  className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shrink-0"
+                  title="Quét mã vạch bằng Camera điện thoại"
+                >
+                  <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden sm:inline">Quét mã</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-1.5 w-full sm:w-auto">
@@ -687,6 +723,11 @@ export default function InventoryPage() {
                         {/* Tên Hàng */}
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-[#0f172a] text-xs sm:text-sm">{p.name}</div>
+                          {p.sku && (
+                            <span className="text-[10px] font-mono font-semibold text-slate-500 flex items-center gap-1 mt-0.5">
+                              <Barcode className="w-2.5 h-2.5 text-emerald-600" /> {p.sku}
+                            </span>
+                          )}
                           {p.category === 'Nguyên liệu pha chế' && (
                             <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
                               <Coffee className="w-2.5 h-2.5" /> Nguyên liệu quầy nước
@@ -1377,6 +1418,36 @@ export default function InventoryPage() {
               </div>
 
               <div className="space-y-2.5 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1">
+                    <Barcode className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Mã vạch / SKU (bắn súng mã vạch hoặc bấm Cam):</span>
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={editSku}
+                      onChange={(e) => setEditSku(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          playScanBeep('success');
+                        }
+                      }}
+                      placeholder="VD: 8934588012112"
+                      className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg font-mono font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCameraScanTarget('edit')}
+                      className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Quét</span>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
@@ -1491,6 +1562,20 @@ export default function InventoryPage() {
             </div>
           </div>
         )}
+
+        <BarcodeScannerModal
+          isOpen={cameraScanTarget !== null}
+          onClose={() => setCameraScanTarget(null)}
+          title={cameraScanTarget === 'edit' ? 'Quét Mã Gán Cho Hàng Tồn Kho' : 'Quét Mã Tra Cứu Tồn Kho'}
+          onDetected={(code) => {
+            playScanBeep('success');
+            if (cameraScanTarget === 'edit') {
+              setEditSku(code);
+            } else {
+              setSearch(code);
+            }
+          }}
+        />
       </main>
     </div>
   );

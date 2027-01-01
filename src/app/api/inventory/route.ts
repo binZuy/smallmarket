@@ -18,10 +18,20 @@ export async function GET(request: Request) {
       where: {
         isAvailable: true,
         ...(search && {
-          name: {
-            contains: search,
-            mode: 'insensitive',
-          },
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              sku: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
         }),
         ...(category && { category }),
       },

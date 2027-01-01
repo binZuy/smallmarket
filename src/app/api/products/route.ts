@@ -15,10 +15,22 @@ export async function GET(request: Request) {
     const products = await prisma.product.findMany({
       where: {
         isAvailable: true,
-        name: {
-          contains: search,
-          mode: 'insensitive',
-        },
+        ...(search && {
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              sku: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        }),
       },
       orderBy: [
         { category: 'asc' },
@@ -111,6 +123,12 @@ export async function POST(request: Request) {
     return NextResponse.json(product, { status: 201 });
   } catch (error: any) {
     console.error('Error creating product:', error);
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'Mã vạch (SKU) này đã được gán cho một sản phẩm khác trong kho' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: 'Failed to create product', message: error.message },
       { status: 500 }

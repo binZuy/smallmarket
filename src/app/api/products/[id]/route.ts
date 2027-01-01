@@ -78,6 +78,12 @@ export async function PATCH(
     return NextResponse.json(updatedProduct);
   } catch (error: any) {
     console.error('Error updating product:', error);
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'Mã vạch (SKU) này đã thuộc về một sản phẩm khác' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: 'Failed to update product', message: error.message },
       { status: 500 }
