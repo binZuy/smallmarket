@@ -29,6 +29,9 @@ export async function POST(request: Request) {
       for (const item of items) {
         const qty = Math.max(1, Number(item.quantity) || 1);
         const costPrice = Math.max(0, Number(item.costPrice) || 0);
+        const hasSellingPrice =
+          item.sellingPrice !== undefined && item.sellingPrice !== null && item.sellingPrice !== '';
+        const parsedSellingPrice = hasSellingPrice ? Math.max(0, Number(item.sellingPrice) || 0) : undefined;
         const total = qty * costPrice;
         totalImportAmount += total;
 
@@ -37,7 +40,7 @@ export async function POST(request: Request) {
         const cleanSku = typeof item.sku === 'string' && item.sku.trim() ? item.sku.trim() : undefined;
 
         if (productId) {
-          // Update existing product: increment stockQuantity and update costPrice if supplied
+          // Update existing product: increment stockQuantity and update costPrice / sellingPrice if supplied
           const updated = await tx.product.update({
             where: { id: productId },
             data: {
@@ -45,7 +48,9 @@ export async function POST(request: Request) {
                 increment: qty,
               },
               costPrice: costPrice > 0 ? costPrice : undefined,
-              ...(item.sellingPrice && { sellingPrice: Number(item.sellingPrice) }),
+              ...(parsedSellingPrice !== undefined && parsedSellingPrice > 0 && {
+                sellingPrice: parsedSellingPrice,
+              }),
               ...(cleanSku && { sku: cleanSku }),
             },
           });
@@ -68,7 +73,9 @@ export async function POST(request: Request) {
               data: {
                 stockQuantity: { increment: qty },
                 costPrice: costPrice > 0 ? costPrice : product.costPrice,
-                ...(item.sellingPrice && { sellingPrice: Number(item.sellingPrice) }),
+                ...(parsedSellingPrice !== undefined && parsedSellingPrice > 0 && {
+                  sellingPrice: parsedSellingPrice,
+                }),
                 ...(cleanSku && !product.sku && { sku: cleanSku }),
               },
             });
@@ -79,7 +86,7 @@ export async function POST(request: Request) {
                 name: productName.trim(),
                 sku: cleanSku || null,
                 costPrice: costPrice,
-                sellingPrice: Number(item.sellingPrice) || costPrice * 1.3,
+                sellingPrice: parsedSellingPrice !== undefined ? parsedSellingPrice : 0,
                 stockQuantity: qty,
                 unit: item.unit || 'cái',
                 minStockLevel: 5,

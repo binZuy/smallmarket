@@ -925,7 +925,7 @@ export default function OrdersAndProfitPage() {
                           </div>
                           <div className="text-[10px] text-slate-400 font-medium">
                             {formatVNDateTime(order.createdAt)} · {order.items.length} món
-                            {order.totalOutputVat ? ` · VAT ${formatVND(order.totalOutputVat)}` : ''}
+                            {!isStaff && order.totalOutputVat ? ` · VAT ${formatVND(order.totalOutputVat)}` : ''}
                           </div>
                         </div>
                       </div>

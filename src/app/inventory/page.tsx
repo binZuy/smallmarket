@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
+import ProductSidebar from '@/components/ProductSidebar';
 import { formatVND } from '@/lib/utils';
 import {
   Package,
@@ -40,6 +41,8 @@ interface ProductInventory {
   costPrice: number;
   sellingPrice: number;
   unit: string;
+  vatRate?: string;
+  hasInputInvoice?: boolean;
   stockQuantity: number;
   minStockLevel: number;
   category: string | null;
@@ -86,8 +89,10 @@ export default function InventoryPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [historyTypeFilter, setHistoryTypeFilter] = useState('ALL');
 
-  // Quick edit modal
+  // Quick edit modal & add sidebar
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductInventory | null>(null);
+  const [editName, setEditName] = useState<string>('');
   const [editSku, setEditSku] = useState<string>('');
   const [editStock, setEditStock] = useState<number>(0);
   const [editCost, setEditCost] = useState<number>(0);
@@ -95,6 +100,8 @@ export default function InventoryPage() {
   const [editMinStock, setEditMinStock] = useState<number>(5);
   const [editUnit, setEditUnit] = useState<string>('cái');
   const [editCategory, setEditCategory] = useState<string>('');
+  const [editVatRate, setEditVatRate] = useState<string>('10');
+  const [editHasInputInvoice, setEditHasInputInvoice] = useState<boolean>(true);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [cameraScanTarget, setCameraScanTarget] = useState<'search' | 'edit' | null>(null);
 
@@ -167,6 +174,7 @@ export default function InventoryPage() {
   // Quick edit product handler
   const handleOpenEdit = (p: ProductInventory) => {
     setEditingProduct(p);
+    setEditName(p.name);
     setEditSku(p.sku || '');
     setEditStock(p.stockQuantity);
     setEditCost(p.costPrice);
@@ -174,11 +182,13 @@ export default function InventoryPage() {
     setEditMinStock(p.minStockLevel || 5);
     setEditUnit(p.unit || 'cái');
     setEditCategory(p.category || 'Hàng hoá');
+    setEditVatRate(p.vatRate || '10');
+    setEditHasInputInvoice(p.hasInputInvoice !== false);
   };
 
   // Bắt súng quét mã vạch ngay tại trang Tồn Kho để lọc tức thì sản phẩm
   useBarcodeScanner({
-    enabled: activeTab === 'stock' && !editingProduct && !cameraScanTarget,
+    enabled: activeTab === 'stock' && !editingProduct && !cameraScanTarget && !isSidebarOpen,
     onScan: (code) => {
       playScanBeep('success');
       setSearch(code);
@@ -187,19 +197,26 @@ export default function InventoryPage() {
 
   const handleSaveEdit = async () => {
     if (!editingProduct) return;
+    if (!editName.trim()) {
+      alert('Tên mặt hàng không được để trống');
+      return;
+    }
     try {
       setIsSavingEdit(true);
       const res = await fetch(`/api/products/${editingProduct.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          name: editName.trim(),
           sku: editSku.trim() || null,
           stockQuantity: Number(editStock),
-          costPrice: Number(editCost),
-          sellingPrice: Number(editPrice),
+          costPrice: Number(editCost) || 0,
+          sellingPrice: Number(editPrice) || 0,
           minStockLevel: Number(editMinStock),
           unit: editUnit,
           category: editCategory,
+          vatRate: editVatRate,
+          hasInputInvoice: editHasInputInvoice,
         }),
       });
 
@@ -209,6 +226,34 @@ export default function InventoryPage() {
       } else {
         const errData = await res.json().catch(() => null);
         alert(errData?.error || 'Cập nhật thất bại, vui lòng thử lại');
+      }
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeleteEditingProduct = async () => {
+    if (!editingProduct) return;
+    if (
+      !window.confirm(
+        `Xóa mặt hàng "${editingProduct.name}" khỏi danh mục bán?\n(Lịch sử đơn hàng và thẻ kho cũ vẫn được giữ nguyên)`
+      )
+    ) {
+      return;
+    }
+    try {
+      setIsSavingEdit(true);
+      const res = await fetch(`/api/products/${editingProduct.id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setEditingProduct(null);
+        await fetchInventory();
+      } else {
+        const errData = await res.json().catch(() => null);
+        alert(errData?.error || 'Không thể xóa sản phẩm');
       }
     } catch (e: any) {
       alert(e.message);
@@ -404,7 +449,7 @@ export default function InventoryPage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans pb-16">
-      <Navbar />
+      <Navbar onOpenAddSidebar={isStaff ? undefined : () => setIsSidebarOpen(true)} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-3 space-y-3">
         {/* Header Title */}
@@ -423,13 +468,22 @@ export default function InventoryPage() {
 
           <div className="flex items-center gap-2">
             {!isStaff && (
-              <button
-                onClick={handleExportExcel}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Xuất Excel Đầy Đủ</span>
-              </button>
+              <>
+                <button
+                  onClick={() => setIsSidebarOpen(true)}
+                  className="flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Thêm Mặt Hàng</span>
+                </button>
+                <button
+                  onClick={handleExportExcel}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Xuất Excel Đầy Đủ</span>
+                </button>
+              </>
             )}
             <button
               onClick={fetchInventory}
@@ -1041,21 +1095,40 @@ export default function InventoryPage() {
                       />
                     </div>
 
-                    <div className="sm:col-span-3">
-                      <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                        Thành tiền:
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-bold text-emerald-700 block mb-0.5">
+                        Đơn giá bán lẻ (1 ĐVT):
                       </label>
-                      <div className="text-xs font-black text-emerald-600 py-1.5">
-                        {formatVND((Number(item.quantity) || 0) * (Number(item.costPrice) || 0))}
-                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0 = không bán lẻ"
+                        value={item.sellingPrice}
+                        onChange={(e) => {
+                          const updated = [...importItems];
+                          updated[idx].sellingPrice = Number(e.target.value) || 0;
+                          setImportItems(updated);
+                        }}
+                        className="w-full px-2 py-1.5 text-xs bg-white border border-emerald-300 rounded-lg font-bold text-emerald-700 text-right"
+                      />
                     </div>
 
-                    <div className="sm:col-span-1 text-right">
+                    <div className="sm:col-span-2 flex items-center justify-between gap-1">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                          Thành tiền vốn:
+                        </label>
+                        <div className="text-xs font-black text-emerald-600 py-1">
+                          {formatVND((Number(item.quantity) || 0) * (Number(item.costPrice) || 0))}
+                        </div>
+                      </div>
+
                       {importItems.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveImportItem(idx)}
-                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-rose-100 rounded-lg transition-all"
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-rose-100 rounded-lg transition-all shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1419,6 +1492,18 @@ export default function InventoryPage() {
 
               <div className="space-y-2.5 text-xs">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Tên mặt hàng / nguyên liệu:
+                  </label>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold"
+                  />
+                </div>
+
+                <div>
                   <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <Barcode className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Mã vạch / SKU (bắn súng mã vạch hoặc bấm Cam):</span>
@@ -1512,17 +1597,58 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Đơn giá bán lẻ (1 {editUnit}):
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700">
+                        Đơn giá bán lẻ (1 {editUnit}):
+                      </label>
+                      {editPrice > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setEditPrice(0)}
+                          className="text-[10px] font-bold text-rose-600 hover:underline"
+                          title="Xóa giá bán (đặt về 0đ cho nguyên liệu không bán lẻ)"
+                        >
+                          Xóa giá (0đ)
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="number"
+                      min="0"
                       step="any"
                       value={editPrice}
                       onChange={(e) => setEditPrice(Number(e.target.value))}
                       className="w-full px-3 py-1.5 border border-emerald-400 bg-slate-50 rounded-lg font-bold text-emerald-700"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 items-center">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Thuế suất VAT bán ra:
+                    </label>
+                    <select
+                      value={editVatRate}
+                      onChange={(e) => setEditVatRate(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold"
+                    >
+                      <option value="10">10%</option>
+                      <option value="8">8%</option>
+                      <option value="5">5%</option>
+                      <option value="0">0%</option>
+                      <option value="KCT">KCT (Không chịu thuế)</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer pt-4">
+                    <input
+                      type="checkbox"
+                      checked={editHasInputInvoice}
+                      onChange={(e) => setEditHasInputInvoice(e.target.checked)}
+                      className="rounded border-emerald-400 text-emerald-600"
+                    />
+                    <span>Có HĐ GTGT đầu vào</span>
+                  </label>
                 </div>
 
                 {/* Real-time Profit Preview Box */}
@@ -1541,27 +1667,45 @@ export default function InventoryPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setEditingProduct(null)}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveEdit}
+                  onClick={handleDeleteEditingProduct}
                   disabled={isSavingEdit}
-                  className="px-4 py-1.5 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-all flex items-center gap-1.5"
+                  className="px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-1"
                 >
-                  {isSavingEdit && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Lưu Thay Đổi</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xóa Mặt Hàng</span>
                 </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingProduct(null)}
+                    className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveEdit}
+                    disabled={isSavingEdit}
+                    className="px-4 py-1.5 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-all flex items-center gap-1.5"
+                  >
+                    {isSavingEdit && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Lưu Thay Đổi</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         )}
+
+        <ProductSidebar
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+          products={products}
+          onProductAdded={fetchInventory}
+        />
 
         <BarcodeScannerModal
           isOpen={cameraScanTarget !== null}

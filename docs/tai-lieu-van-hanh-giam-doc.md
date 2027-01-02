@@ -18,7 +18,58 @@ Hệ thống sử dụng đúng **2 tài khoản** cấu hình bằng biến mô
 
 ---
 
-## 2. Cách nhận biết Loại Thuế & Loại Hóa đơn của Công ty
+## 2. Quy Trình Quản Lý Hàng Hóa, Thêm – Sửa – Xóa Giá Bán & Quét Mã Vạch POS
+
+> **Nguyên tắc phân quyền:** Chỉ tài khoản **`admin`** (Giám đốc / Kế toán) mới có quyền **Thêm mặt hàng, Sửa giá bán / giá nhập, Gán mã vạch và Xóa mặt hàng** (đã khóa cả nút bấm trên giao diện lẫn chặn `403` ở tầng API). Tài khoản **`staff`** chỉ được xem giá bán niêm yết để bán hàng.
+
+### 2.1. Cách THÊM Mặt Hàng Mới & Thiết Lập Giá Bán (3 cách)
+
+1. **Cách 1 — Thêm nhanh từ thanh trượt `+ Thêm` (ở trang Bán Hàng `/` hoặc Xuất Nhập `/inventory`):**
+   - Bấm nút **`+ Thêm`** trên thanh Menu (hoặc nút **`Thêm Mặt Hàng`** ở trang `/inventory`).
+   - Đặt chuột vào ô **Mã vạch / SKU** rồi bóp cò súng quét mã vạch (hoặc bấm nút **`Quét`** để dùng Camera điện thoại). Hệ thống tự chặn phím `Enter` của súng để không bị lưu form sớm và tự nhảy con trỏ xuống ô Tên mặt hàng.
+   - Nhập **Tên mặt hàng**, **Giá bán (VNĐ)**, **Giá nhập (VNĐ)**, **Tồn ban đầu**, **Đơn vị tính**, **Thuế VAT** (`10%`, `8%`, `5%`, `0%`, `KCT`) và tích chọn *Có hóa đơn GTGT đầu vào* → bấm **`Lưu Mặt Hàng Mới`**.
+   - Nếu `Tồn ban đầu > 0`, phần mềm tự động ghi luôn 1 dòng nhập kho khởi tạo (`PN-INIT-...`) vào lịch sử kho.
+2. **Cách 2 — Thêm ngay khi quét trúng mã vạch lạ lúc đang bán hàng (`/`):**
+   - Nếu bắn súng mã vạch vào một món hàng mới chưa từng có trong kho, màn hình sẽ phát 2 tiếng cảnh báo trầm và hiện thanh thông báo vàng kèm nút **`+ Thêm SP với mã này`**.
+   - Bấm nút đó (với tài khoản `admin`), khung Thêm mới sẽ mở ra và **điền sẵn mã vạch vừa quét**, chỉ cần gõ tên và giá bán là bán được ngay.
+3. **Cách 3 — Nhập theo lô qua tab `Tạo Phiếu Nhập Hàng` (`/inventory`):**
+   - Dùng khi nhập một chuyến hàng nhiều món từ nhà cung cấp: chọn hàng có sẵn hoặc gõ tên hàng mới, điền **Số lượng nhập**, **Đơn giá vốn nhập** và **Đơn giá bán lẻ** trên từng dòng (có thể tích tự động ghi khoản chi tiền hàng vào Sổ Quỹ).
+
+### 2.2. Cách SỬA Giá Bán, Giá Nhập & Gán Mã Vạch (2 nơi thao tác)
+
+- **Cách A — Sửa nhanh ngay tại quầy qua thanh trượt `+ Thêm`:**
+  - Tại mục *Sửa Giá & Gán Mã Vạch*, gõ tìm tên hoặc mã vạch → bấm **`Sửa`** (hoặc **`Gán Mã`**) → sửa lại **Giá bán**, Giá nhập, Mã vạch, ĐVT, Thuế VAT → bấm **`Lưu`**.
+- **Cách B — Sửa chi tiết kèm xem trước % Lãi tại trang `Xuất Nhập` (`/inventory`):**
+  - Tại bảng *Bảng Giá & Tồn Kho*, bấm biểu tượng cây bút **`Sửa`** ở cuối dòng sản phẩm (hoặc bắn súng quét mã vạch để lọc đúng món đó ra rồi bấm `Sửa`).
+  - Popup **Chỉnh Sửa Giá & Tồn Kho** cho phép sửa đồng thời: Tên mặt hàng, Mã vạch/SKU, Danh mục, ĐVT, Số lượng tồn thực tế, Mức cảnh báo tối thiểu, Đơn giá vốn nhập, **Đơn giá bán lẻ**, Thuế VAT và cờ HĐ đầu vào — đồng thời hiển thị trực tiếp **Lãi chênh lệch trên 1 ĐVT & % Tỷ suất lãi** trước khi bấm **`Lưu Thay Đổi`**.
+  - Nếu có chỉnh lại số lượng tồn kho thực tế, hệ thống tự động ghi 1 dòng kiểm kê điều chỉnh (`DC-...`) vào thẻ kho để đối soát.
+
+> [!IMPORTANT]
+> **Hai cơ chế bảo vệ tự động khi Giám đốc đổi giá bán:**
+> 1. **Chống thu nhầm giá cũ tại quầy (`409 Conflict`):** Nếu Giám đốc vừa đổi giá bán trên máy mình trong lúc nhân viên thu ngân đang chọn sẵn món đó ở màn hình cũ chưa tải lại, khi nhân viên bấm **Chốt Đơn**, Server sẽ tự chặn lại báo *"Giá sản phẩm vừa thay đổi"*, tự cập nhật giá bán mới nhất vào giỏ hàng để thu ngân thu đúng tiền khách.
+> 2. **Không làm sai lệch đơn hàng & hóa đơn cũ (`Snapshot`):** Giá bán và giá vốn tại thời điểm bán đã được lưu cứng vào từng dòng `order_items`. Việc tăng/giảm giá bán hôm nay hoàn toàn không làm thay đổi doanh thu, lợi nhuận hay HĐĐT của các đơn đã bán trước đó.
+
+### 2.3. Cách XÓA Giá Bán vs XÓA Hẳn Mặt Hàng
+
+Tùy mục đích quản lý, hệ thống tách rõ **2 mức xóa**:
+
+| Tình huống thực tế | Cách thao tác | Kết quả trong hệ thống |
+| :--- | :--- | :--- |
+| **1. Chỉ xóa giá bán lẻ** *(chuyển thành Nguyên liệu pha chế nội bộ hoặc tạm ngưng định giá bán lẻ)* | Mở sửa sản phẩm → bấm nút **`Xóa giá (0đ)`** (hoặc nhập `0` / để trống ô Giá bán) → **Lưu**. | Mặt hàng hiển thị nhãn **`Chưa giá` / `Chưa bán`**, vẫn giữ nguyên trong kho để theo dõi số lượng tồn, nhập hàng và xuất dùng pha chế. |
+| **2. Xóa hẳn mặt hàng khỏi danh mục kinh doanh** *(hàng bỏ mẫu, nhập nhầm tên)* | Mở sửa sản phẩm (ở thanh `+ Thêm` hoặc popup Sửa tại `/inventory`) → bấm nút **`Xóa` / `Xóa Mặt Hàng`** (biểu tượng thùng rác) → Xác nhận. | Mặt hàng biến mất khỏi màn hình Bán Hàng & Bảng tồn kho hiện tại, nhưng **toàn bộ hóa đơn, doanh thu, lợi nhuận và lịch sử xuất nhập kho cũ của món đó vẫn được bảo toàn 100%** (nhờ cơ chế `onDelete: SetNull` và lưu tên snapshot). |
+
+### 2.4. Vận Hành Máy Quét Mã Vạch & Camera Điện Thoại Trên Các Thiết Bị
+
+- **Tại quầy thu ngân (PC, Laptop, Máy POS Windows, Máy POS Android như Sunmi/iMin):**
+  - Cắm súng quét mã vạch (USB / đầu thu không dây 2.4G / Bluetooth) là dùng ngay trên trình duyệt web đã deploy (Vercel HTTPS), **không cần cài driver cầu nối**.
+  - Ở màn hình Bán Hàng (`/`), thu ngân **không cần click chuột vào ô Tìm kiếm**: cứ bóp cò súng quét là món hàng tự cộng `+1` vào giỏ kèm tiếng **"bíp"** xác nhận (quét 3 lần = số lượng `3`). Hệ thống đã tự bọc chống lỗi kẹt bộ gõ `VIE` của Windows khi bắn dãy số.
+- **Trên Điện thoại / iPad (Bán lưu động hoặc kiểm kho):**
+  - Bấm nút **`Quét Cam`** ngay cạnh ô tìm kiếm (ở trang `/` hoặc `/inventory`) để mở Camera sau quét mã EAN-13, UPC, Code-128, QR...
+  - Trên trang Bán Hàng (`/`), chế độ **`Quét liên tục: Bật`** cho phép soi liên tiếp nhiều món hàng vào cùng 1 đơn mà không phải bật lại camera nhiều lần.
+
+---
+
+## 3. Cách nhận biết Loại Thuế & Loại Hóa đơn của Công ty
 
 ### Cách 1: Đọc trực tiếp từ mã Ký hiệu Hóa đơn trên M-Invoice (Nhanh nhất)
 Ví dụ với ký hiệu đã xác nhận của công ty: **`1C27TMP`** (hoặc `1C26TMP` cho năm 2026):
@@ -39,7 +90,7 @@ Ví dụ với ký hiệu đã xác nhận của công ty: **`1C27TMP`** (hoặc
 
 ---
 
-## 3. Cách tính Thuế VAT Đầu vào – Đầu ra & Lãi thực (Phương pháp Khấu trừ)
+## 4. Cách tính Thuế VAT Đầu vào – Đầu ra & Lãi thực (Phương pháp Khấu trừ)
 
 > **Bản chất cốt lõi:** Tiền thuế VAT **không phải tiền của công ty**, mà là khoản tiền công ty **thu hộ Nhà nước** từ người mua cuối cùng.
 
@@ -70,7 +121,7 @@ Ví dụ với ký hiệu đã xác nhận của công ty: **`1C27TMP`** (hoặc
 
 ---
 
-## 4. Các Khoản Chi Phí Công Ty & Cách Tính Lợi Nhuận Ròng / Thuế TNDN
+## 5. Các Khoản Chi Phí Công Ty & Cách Tính Lợi Nhuận Ròng / Thuế TNDN
 
 Để quản trị đúng chuẩn vừa theo **dòng tiền thực tế**, vừa khớp **sổ sách thuế**, chi phí của công ty thương mại chia làm **3 nhóm rõ ràng**:
 
@@ -99,7 +150,7 @@ Công thức chuẩn Giám đốc cần theo dõi:
 
 ---
 
-## 5. Checklist Biến Môi Trường Cần Điền Khi Chạy Thật
+## 6. Checklist Biến Môi Trường Cần Điền Khi Chạy Thật
 
 Chi tiết kỹ thuật API M-Invoice xem tại [minvoice-api-reference.md](file:///C:/Users/Duy/Desktop/small/smallmarket/docs/minvoice-api-reference.md) và kế hoạch kỹ thuật tại [minvoice-integration-plan.md](file:///C:/Users/Duy/Desktop/small/smallmarket/docs/minvoice-integration-plan.md).
 

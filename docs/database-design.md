@@ -141,10 +141,10 @@ Lưu thông tin gốc hiện hành của từng mặt hàng bán tại quầy ho
 | Tên cột (Field) | Kiểu dữ liệu | Mặc định | Ý nghĩa nghiệp vụ |
 | :--- | :--- | :--- | :--- |
 | `id` | `String` (PK) | `cuid()` | Khóa chính tự sinh duy nhất |
-| `sku` | `String?` (Unique) | `null` | Mã hàng hóa truyền sang trường `inv_itemCode` của M-Invoice |
+| `sku` | `String?` (Unique) | `null` | **Mã vạch sản phẩm** (EAN-13, UPC, Code-128, QR...) dùng cho súng quét HID & Camera POS, đồng thời tự truyền sang trường `inv_itemCode` khi xuất HĐĐT M-Invoice (chặn trùng `409` nếu gán trùng mã giữa 2 sản phẩm) |
 | `name` | `String` | Bắt buộc | Tên mặt hàng hiển thị trên POS và trên Hóa đơn điện tử |
 | `costPrice` | `Float` | Bắt buộc | **Giá nhập vốn** hiện tại trên 1 đơn vị tính (VNĐ) — *ẩn với `staff`* |
-| `sellingPrice` | `Float` | Bắt buộc | **Giá bán lẻ niêm yết** trên 1 đơn vị tính (VNĐ) |
+| `sellingPrice` | `Float` | Bắt buộc | **Giá bán lẻ niêm yết** trên 1 đơn vị tính (VNĐ; `0` = nguyên liệu nội bộ / chưa định giá bán lẻ) |
 | `unit` | `String` | `"cái"` | Đơn vị tính (`cái`, `lon`, `chai`, `gói`, `hộp`, `kg`...) |
 | `vatRate` | `String` | `"10"` | Mã thuế suất GTGT bán ra: `"10"`, `"8"`, `"5"`, `"0"`, `"KCT"` |
 | `hasInputInvoice` | `Boolean` | `true` | Mặt hàng nhập về **có hóa đơn GTGT đầu vào** để khấu trừ VAT hay không |
@@ -154,6 +154,14 @@ Lưu thông tin gốc hiện hành của từng mặt hàng bán tại quầy ho
 | `category` | `String?` | `null` | Nhóm hàng (`Nước giải khát`, `Bánh kẹo`, `Đồ gia dụng`, `Nguyên liệu pha chế`...) |
 | `isAvailable` | `Boolean` | `true` | Trạng thái còn kinh doanh hay đã ngừng bán |
 | `createdAt` / `updatedAt` | `DateTime` | `now()` | Thời gian tạo và cập nhật gần nhất |
+
+##### Quy tắc toàn vẹn dữ liệu khi Thêm – Sửa – Xóa sản phẩm & giá bán (`admin` only)
+- **Khi Thêm mới (`POST /api/products` hoặc `/api/inventory/import`):** Nếu có số lượng tồn khởi tạo (`stockQuantity > 0`), hệ thống tự động sinh bản ghi `InventoryTransaction (IMPORT)` mã `PN-INIT-...` (hoặc `PN-...`) để khớp thẻ kho ngay từ đầu. Nếu `sku` bị trùng với mặt hàng khác, API trả lỗi `409 Conflict` thông báo rõ tiếng Việt.
+- **Khi Sửa giá bán / tồn kho (`PATCH /api/products/[id]`):**
+  - Đổi `sellingPrice` có hiệu lực tức thì cho đơn mới; nếu màn hình thu ngân còn giữ giá cũ chưa F5 thì `POST /api/orders` đối chiếu `expectedTotal` và trả `409 Conflict` kèm bảng giá mới để chống thu sai tiền.
+  - Đổi `sellingPrice = 0` dùng để xóa giá bán lẻ (chuyển sang trạng thái `Chưa giá` / nguyên liệu nội bộ).
+  - Nếu chỉnh tay `stockQuantity` khác số tồn hiện tại, API tự động ghi bản ghi `InventoryTransaction (ADJUSTMENT)` mã `DC-...` lưu rõ số chênh lệch `(+/-)`.
+- **Khi Xóa mặt hàng (`DELETE /api/products/[id]`):** Xóa dòng trong bảng `products`, đồng thời khóa ngoại trên `order_items.productId` và `inventory_transactions.productId` tự chuyển về `NULL` (`onDelete: SetNull`), giữ nguyên toàn bộ snapshot tên hàng, giá bán, giá vốn và hóa đơn lịch sử.
 
 #### 2.2. Bảng `inventory_transactions` (Model `InventoryTransaction` — Thẻ kho / Nhật ký xuất nhập)
 Mỗi lần số lượng tồn kho biến động (nhập hàng mới, bán tại quầy, xuất pha chế, hủy hàng hỏng, kiểm kê), hệ thống ghi 1 dòng lịch sử tại đây.

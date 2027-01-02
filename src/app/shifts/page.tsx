@@ -101,10 +101,6 @@ export default function ShiftSchedulePage() {
   const weekDays = Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
 
   useEffect(() => {
-    fetchEmployees();
-  }, []);
-
-  useEffect(() => {
     const staff = document.cookie.includes('sm_role=staff');
     setIsStaff(staff);
     if (!staff) {
@@ -114,7 +110,10 @@ export default function ShiftSchedulePage() {
   }, [currentDate]);
 
   useEffect(() => {
-    fetchMonthShifts();
+    const staff = document.cookie.includes('sm_role=staff');
+    if (!staff) {
+      fetchMonthShifts();
+    }
   }, [currentMonthStr]);
 
   const fetchEmployees = async () => {
@@ -505,11 +504,17 @@ export default function ShiftSchedulePage() {
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-emerald-800 flex items-center gap-2">
               <CalendarIcon className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-600" />
-              <span>Quản Lý Ca Làm & Tính Lương</span>
+              <span>{isStaff ? 'Lịch Ca Làm Việc' : 'Quản Lý Ca Làm & Tính Lương'}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium mt-1">
-              Phân ca dự kiến (Sáng: 7h-12h30, Chiều: 12h-18h30), chỉnh sửa giờ thực tế & tự động tính lương 25k/h.
-            </p>
+            {!isStaff ? (
+              <p className="text-xs sm:text-sm text-gray-600 font-medium mt-1">
+                Phân ca dự kiến (Sáng: 7h-12h30, Chiều: 12h-18h30), chỉnh sửa giờ thực tế & tự động tính lương 25k/h.
+              </p>
+            ) : (
+              <p className="text-xs sm:text-sm text-gray-600 font-medium mt-1">
+                Xem lịch phân ca làm việc theo tuần (Ca sáng: 7h-12h30, Ca chiều: 12h-18h30).
+              </p>
+            )}
           </div>
 
           {/* Action Tabs & Add Employee Button */}
@@ -659,13 +664,15 @@ export default function ShiftSchedulePage() {
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[11px] font-black text-amber-800 bg-amber-100/70 px-2 py-1 rounded-md">
                           <span>Ca Sáng (7h-12h30)</span>
-                          <button
-                            onClick={() => openAddShiftModal(dateStr, 'MORNING')}
-                            className="hover:text-amber-950 font-extrabold p-0.5"
-                            title="Thêm nhân viên ca sáng"
-                          >
-                            +
-                          </button>
+                          {!isStaff && (
+                            <button
+                              onClick={() => openAddShiftModal(dateStr, 'MORNING')}
+                              className="hover:text-amber-950 font-extrabold p-0.5"
+                              title="Thêm nhân viên ca sáng"
+                            >
+                              +
+                            </button>
+                          )}
                         </div>
 
                         {morningShifts.length === 0 ? (
@@ -686,29 +693,31 @@ export default function ShiftSchedulePage() {
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-bold truncate">{s.employee.name}</span>
-                                <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100">
-                                  <button
-                                    onClick={() => openEditShiftModal(s)}
-                                    className="p-0.5 hover:text-blue-600 text-gray-500"
-                                    title="Sửa ca"
-                                  >
-                                    <Edit2 className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteShift(s.id)}
-                                    className="p-0.5 hover:text-red-600 text-gray-500"
-                                    title="Nghỉ ca / Xóa"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
+                                {!isStaff && (
+                                  <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                                    <button
+                                      onClick={() => openEditShiftModal(s)}
+                                      className="p-0.5 hover:text-blue-600 text-gray-500"
+                                      title="Sửa ca"
+                                    >
+                                      <Edit2 className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteShift(s.id)}
+                                      className="p-0.5 hover:text-red-600 text-gray-500"
+                                      title="Nghỉ ca / Xóa"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
 
                               {/* Hours & Status */}
                               <div className="flex items-center justify-between mt-1 text-[11px] text-gray-600">
                                 <div className="flex items-center gap-1">
                                   <Clock className="w-3 h-3 text-amber-600" />
-                                  {editingShiftHoursId === s.id ? (
+                                  {!isStaff && editingShiftHoursId === s.id ? (
                                     <input
                                       type="number"
                                       step="0.5"
@@ -721,7 +730,7 @@ export default function ShiftSchedulePage() {
                                       autoFocus
                                       className="w-12 px-1 py-0.5 bg-white border border-amber-400 rounded text-center text-xs font-bold"
                                     />
-                                  ) : (
+                                  ) : !isStaff ? (
                                     <span
                                       onClick={() => {
                                         setEditingShiftHoursId(s.id);
@@ -732,24 +741,36 @@ export default function ShiftSchedulePage() {
                                     >
                                       {s.actualHours}h
                                     </span>
+                                  ) : (
+                                    <span className="font-extrabold text-amber-900 bg-amber-200/60 px-1.5 py-0.2 rounded">
+                                      {s.actualHours}h
+                                    </span>
                                   )}
                                 </div>
 
                                 {/* Status Toggle */}
-                                <button
-                                  onClick={() =>
-                                    handleQuickUpdateStatus(
-                                      s.id,
-                                      s.status === 'SCHEDULED' ? 'COMPLETED' : s.status === 'COMPLETED' ? 'ABSENT' : 'SCHEDULED'
-                                    )
-                                  }
-                                  className="text-[10px] font-bold underline"
-                                  title="Chuyển trạng thái ca (Dự kiến -> Hoàn thành -> Xin nghỉ)"
-                                >
-                                  {s.status === 'SCHEDULED' && <span className="text-amber-700">Dự kiến</span>}
-                                  {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
-                                  {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
-                                </button>
+                                {!isStaff ? (
+                                  <button
+                                    onClick={() =>
+                                      handleQuickUpdateStatus(
+                                        s.id,
+                                        s.status === 'SCHEDULED' ? 'COMPLETED' : s.status === 'COMPLETED' ? 'ABSENT' : 'SCHEDULED'
+                                      )
+                                    }
+                                    className="text-[10px] font-bold underline"
+                                    title="Chuyển trạng thái ca (Dự kiến -> Hoàn thành -> Xin nghỉ)"
+                                  >
+                                    {s.status === 'SCHEDULED' && <span className="text-amber-700">Dự kiến</span>}
+                                    {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
+                                    {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] font-bold">
+                                    {s.status === 'SCHEDULED' && <span className="text-amber-700">Dự kiến</span>}
+                                    {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
+                                    {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
+                                  </span>
+                                )}
                               </div>
 
                               {s.notes && (
@@ -766,13 +787,15 @@ export default function ShiftSchedulePage() {
                       <div className="space-y-1 pt-1 border-t border-gray-100">
                         <div className="flex items-center justify-between text-[11px] font-black text-blue-800 bg-blue-100/70 px-2 py-1 rounded-md">
                           <span>Ca Chiều (12h-18h30)</span>
-                          <button
-                            onClick={() => openAddShiftModal(dateStr, 'AFTERNOON')}
-                            className="hover:text-blue-950 font-extrabold p-0.5"
-                            title="Thêm nhân viên ca chiều"
-                          >
-                            +
-                          </button>
+                          {!isStaff && (
+                            <button
+                              onClick={() => openAddShiftModal(dateStr, 'AFTERNOON')}
+                              className="hover:text-blue-950 font-extrabold p-0.5"
+                              title="Thêm nhân viên ca chiều"
+                            >
+                              +
+                            </button>
+                          )}
                         </div>
 
                         {afternoonShifts.length === 0 ? (
@@ -793,29 +816,31 @@ export default function ShiftSchedulePage() {
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-bold truncate">{s.employee.name}</span>
-                                <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100">
-                                  <button
-                                    onClick={() => openEditShiftModal(s)}
-                                    className="p-0.5 hover:text-blue-600 text-gray-500"
-                                    title="Sửa ca"
-                                  >
-                                    <Edit2 className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteShift(s.id)}
-                                    className="p-0.5 hover:text-red-600 text-gray-500"
-                                    title="Nghỉ ca / Xóa"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
+                                {!isStaff && (
+                                  <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                                    <button
+                                      onClick={() => openEditShiftModal(s)}
+                                      className="p-0.5 hover:text-blue-600 text-gray-500"
+                                      title="Sửa ca"
+                                    >
+                                      <Edit2 className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteShift(s.id)}
+                                      className="p-0.5 hover:text-red-600 text-gray-500"
+                                      title="Nghỉ ca / Xóa"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
 
                               {/* Hours & Status */}
                               <div className="flex items-center justify-between mt-1 text-[11px] text-gray-600">
                                 <div className="flex items-center gap-1">
                                   <Clock className="w-3 h-3 text-blue-600" />
-                                  {editingShiftHoursId === s.id ? (
+                                  {!isStaff && editingShiftHoursId === s.id ? (
                                     <input
                                       type="number"
                                       step="0.5"
@@ -828,7 +853,7 @@ export default function ShiftSchedulePage() {
                                       autoFocus
                                       className="w-12 px-1 py-0.5 bg-white border border-blue-400 rounded text-center text-xs font-bold"
                                     />
-                                  ) : (
+                                  ) : !isStaff ? (
                                     <span
                                       onClick={() => {
                                         setEditingShiftHoursId(s.id);
@@ -839,22 +864,34 @@ export default function ShiftSchedulePage() {
                                     >
                                       {s.actualHours}h
                                     </span>
+                                  ) : (
+                                    <span className="font-extrabold text-blue-900 bg-blue-200/60 px-1.5 py-0.2 rounded">
+                                      {s.actualHours}h
+                                    </span>
                                   )}
                                 </div>
 
-                                <button
-                                  onClick={() =>
-                                    handleQuickUpdateStatus(
-                                      s.id,
-                                      s.status === 'SCHEDULED' ? 'COMPLETED' : s.status === 'COMPLETED' ? 'ABSENT' : 'SCHEDULED'
-                                    )
-                                  }
-                                  className="text-[10px] font-bold underline"
-                                >
-                                  {s.status === 'SCHEDULED' && <span className="text-blue-700">Dự kiến</span>}
-                                  {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
-                                  {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
-                                </button>
+                                {!isStaff ? (
+                                  <button
+                                    onClick={() =>
+                                      handleQuickUpdateStatus(
+                                        s.id,
+                                        s.status === 'SCHEDULED' ? 'COMPLETED' : s.status === 'COMPLETED' ? 'ABSENT' : 'SCHEDULED'
+                                      )
+                                    }
+                                    className="text-[10px] font-bold underline"
+                                  >
+                                    {s.status === 'SCHEDULED' && <span className="text-blue-700">Dự kiến</span>}
+                                    {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
+                                    {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] font-bold">
+                                    {s.status === 'SCHEDULED' && <span className="text-blue-700">Dự kiến</span>}
+                                    {s.status === 'COMPLETED' && <span className="text-emerald-700">Đã làm</span>}
+                                    {s.status === 'ABSENT' && <span className="text-emerald-600">Xin nghỉ</span>}
+                                  </span>
+                                )}
                               </div>
 
                               {s.notes && (
